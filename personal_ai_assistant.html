@@ -1,0 +1,2303 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Personal AI Assistant</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+            mono: ['JetBrains Mono', 'Fira Code', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+
+  <!-- Marked.js for Markdown Rendering -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+  <!-- DOMPurify for safe HTML sanitization -->
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+
+  <!-- Highlight.js for code syntax highlighting -->
+  <link id="hljs-theme-light" rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" />
+  <link id="hljs-theme-dark" rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css" disabled />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+
+  <!-- SheetJS (XLSX) for Excel/CSV parsing -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+
+  <!-- Mammoth.js for DOCX parsing -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
+
+  <!-- JSZip for PPTX XML text extraction -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+  <!-- KaTeX for inline/block math rendering -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+
+  <style>
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(156, 163, 175, 0.35); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(156, 163, 175, 0.55); }
+
+    /* Prose typography for assistant messages */
+    .assistant-prose { line-height: 1.65; font-size: 0.95rem; word-break: break-word; }
+    .assistant-prose p { margin-bottom: 0.75rem; }
+    .assistant-prose p:last-child { margin-bottom: 0; }
+    .assistant-prose h1, .assistant-prose h2, .assistant-prose h3, .assistant-prose h4 {
+      font-weight: 600; margin-top: 1.25rem; margin-bottom: 0.5rem; line-height: 1.3;
+    }
+    .assistant-prose h1 { font-size: 1.35rem; }
+    .assistant-prose h2 { font-size: 1.2rem; }
+    .assistant-prose h3 { font-size: 1.05rem; }
+    .assistant-prose ul, .assistant-prose ol { margin: 0.5rem 0 0.75rem 1.4rem; }
+    .assistant-prose ul { list-style-type: disc; }
+    .assistant-prose ol { list-style-type: decimal; }
+    .assistant-prose li { margin-bottom: 0.25rem; }
+    .assistant-prose blockquote {
+      border-left: 3px solid #9ca3af;
+      padding-left: 0.875rem;
+      margin: 0.75rem 0;
+      opacity: 0.85;
+      font-style: italic;
+    }
+    .assistant-prose table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 0.75rem 0;
+      font-size: 0.875rem;
+      display: block;
+      overflow-x: auto;
+    }
+    .assistant-prose th, .assistant-prose td {
+      border: 1px solid rgba(156, 163, 175, 0.35);
+      padding: 0.45rem 0.7rem;
+      text-align: left;
+    }
+    .assistant-prose th { font-weight: 600; background: rgba(156, 163, 175, 0.1); }
+    .assistant-prose a { text-decoration: underline; text-underline-offset: 2px; }
+    .assistant-prose code:not(pre code) {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85em;
+      padding: 0.12rem 0.35rem;
+      border-radius: 0.3rem;
+      background: rgba(156, 163, 175, 0.18);
+    }
+    .code-block-wrapper {
+      position: relative;
+      margin: 0.75rem 0;
+      border-radius: 0.65rem;
+      overflow: hidden;
+      border: 1px solid rgba(156, 163, 175, 0.25);
+    }
+    .code-block-wrapper pre {
+      margin: 0 !important;
+      padding: 0.85rem 1rem !important;
+      overflow-x: auto;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.82rem;
+      line-height: 1.5;
+    }
+
+    /* Smooth typing pulse */
+    @keyframes pulseDot {
+      0%, 80%, 100% { opacity: 0.25; transform: scale(0.8); }
+      40% { opacity: 1; transform: scale(1); }
+    }
+    .typing-dot { animation: pulseDot 1.2s infinite ease-in-out; }
+    .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+  </style>
+</head>
+<body class="h-full bg-[#ffffff] dark:bg-[#171717] text-[#171717] dark:text-[#ececec] font-sans antialiased overflow-hidden selection:bg-neutral-300 dark:selection:bg-neutral-700">
+
+  <!-- Main App Shell -->
+  <div id="app" class="flex h-full w-full relative">
+
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebar-backdrop" class="fixed inset-0 bg-black/40 z-30 hidden lg:hidden transition-opacity"></div>
+
+    <!-- Left Collapsible Sidebar -->
+    <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-72 bg-[#f9f9f9] dark:bg-[#111111] border-r border-neutral-200 dark:border-neutral-800 flex flex-col transition-all duration-200 ease-in-out -translate-x-full lg:translate-x-0 shrink-0">
+      <!-- Sidebar Top -->
+      <div class="p-3 flex items-center gap-2 border-b border-neutral-200/70 dark:border-neutral-800/70">
+        <button id="new-chat-btn" class="flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-900 text-sm font-medium hover:opacity-90 active:scale-[0.99] transition shadow-sm">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>New Chat</span>
+        </button>
+        <button id="close-sidebar-btn" title="Close sidebar" class="p-2.5 rounded-xl text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100 hover:bg-neutral-200/60 dark:hover:bg-neutral-800 transition lg:hidden">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Search Conversations -->
+      <div class="px-3 pt-3 pb-2">
+        <div class="relative">
+          <i data-lucide="search" class="w-3.5 h-3.5 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+          <input id="chat-search-input" type="text" placeholder="Search conversations..." class="w-full pl-8 pr-3 py-2 rounded-lg bg-neutral-200/50 dark:bg-neutral-800/60 border border-transparent focus:border-neutral-300 dark:focus:border-neutral-700 text-xs outline-none placeholder:text-neutral-400 transition" />
+        </div>
+      </div>
+
+      <!-- Conversations List -->
+      <div id="conversations-list" class="flex-1 overflow-y-auto px-2 py-1 space-y-0.5">
+        <!-- Populated dynamically -->
+      </div>
+
+      <!-- Sidebar Footer -->
+      <div class="p-3 border-t border-neutral-200/70 dark:border-neutral-800/70 space-y-1.5">
+        <button id="open-memory-btn" class="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium text-neutral-700 dark:text-neutral-300 hover:bg-neutral-200/60 dark:hover:bg-neutral-800 transition">
+          <span class="flex items-center gap-2">
+            <i data-lucide="brain" class="w-4 h-4 text-neutral-500"></i>
+            Long-Term Memory
+          </span>
+          <span id="memory-count-badge" class="px-1.5 py-0.5 rounded-full bg-neutral-200 dark:bg-neutral-800 text-[10px] font-semibold">0</span>
+        </button>
+
+        <div class="flex items-center justify-between px-3 py-1.5 text-[11px] text-neutral-500 dark:text-neutral-400">
+          <span id="sync-status" class="flex items-center gap-1.5 truncate">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
+            <span id="sync-status-text">Ready</span>
+          </span>
+          <button id="theme-toggle-btn" title="Toggle light/dark theme" class="p-1.5 rounded-lg hover:bg-neutral-200/70 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-300 transition">
+            <i data-lucide="moon" class="w-3.5 h-3.5 dark:hidden"></i>
+            <i data-lucide="sun" class="w-3.5 h-3.5 hidden dark:block"></i>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Chat Area -->
+    <main class="flex-1 flex flex-col min-w-0 h-full relative">
+
+      <!-- Top Header Bar -->
+      <header class="h-14 px-3 sm:px-4 border-b border-neutral-200/80 dark:border-neutral-800/80 flex items-center justify-between gap-2 bg-white/85 dark:bg-[#171717]/85 backdrop-blur-md z-20 shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <button id="toggle-sidebar-btn" title="Toggle sidebar" class="p-2 rounded-lg text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition">
+            <i data-lucide="panel-left" class="w-4 h-4"></i>
+          </button>
+
+          <!-- Mode Selector -->
+          <div class="relative flex items-center bg-neutral-100 dark:bg-neutral-800/80 rounded-xl p-0.5 border border-neutral-200/70 dark:border-neutral-700/60">
+            <button data-mode="general" class="mode-pill px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium transition bg-white dark:bg-neutral-700 text-neutral-900 dark:text-white shadow-sm">
+              General
+            </button>
+            <button data-mode="tutor" class="mode-pill px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium transition text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white">
+              Study Tutor
+            </button>
+            <button data-mode="advisor" class="mode-pill px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium transition text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white">
+              Critical Advisor
+            </button>
+          </div>
+        </div>
+
+        <!-- Right Header Actions -->
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="auto-speak-toggle" title="Auto-read assistant responses aloud" class="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition">
+            <i data-lucide="volume-2" class="w-3.5 h-3.5"></i>
+            <span class="hidden md:inline">Auto-Speak</span>
+          </button>
+
+          <!-- Real-Time Live Voice Button (Header) -->
+          <button id="header-live-voice-btn" title="Start Real-Time Live Voice Conversation (Gemini Live)" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-900 hover:opacity-90 transition shadow-sm">
+            <i data-lucide="audio-waveform" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">Live Voice</span>
+          </button>
+
+          <!-- Reasoning Effort Selector -->
+          <select id="reasoning-select" title="Reasoning depth" class="px-2 py-1.5 rounded-lg text-xs font-medium border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-700 dark:text-neutral-200 outline-none">
+            <option value="low">Fast</option>
+            <option value="medium" selected>Balanced</option>
+            <option value="high">Deep Think</option>
+          </select>
+
+          <!-- Toggle Artifact / Code Canvas Drawer -->
+          <button id="toggle-artifact-btn" title="Open Code & Artifact Workspace" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-neutral-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition">
+            <i data-lucide="code-2" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">Workspace</span>
+          </button>
+
+          <button id="export-chat-btn" title="Export conversation as Markdown" class="p-2 rounded-lg text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition disabled:opacity-40" disabled>
+            <i data-lucide="download" class="w-4 h-4"></i>
+          </button>
+
+          <button id="open-key-btn" title="Configure Gemini API Key" class="p-2 rounded-lg text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition">
+            <i data-lucide="key-round" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- Messages Scroll Area -->
+      <div id="chat-scroll-container" class="flex-1 overflow-y-auto px-3 sm:px-6">
+        <div id="messages-container" class="max-w-3xl mx-auto py-6 sm:py-8 space-y-6">
+          <!-- Empty State (shown when no messages exist) -->
+          <div id="empty-state" class="min-h-[60vh] flex flex-col items-center justify-center text-center px-2">
+            <div class="w-12 h-12 rounded-2xl bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-900 flex items-center justify-center mb-5 shadow-sm">
+              <i data-lucide="sparkles" class="w-6 h-6"></i>
+            </div>
+            <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight mb-2">How can I help you today?</h1>
+            <p class="text-sm text-neutral-500 dark:text-neutral-400 max-w-md mb-8">
+              Ask anything, upload images or documents, research live topics, study step-by-step, or stress-test your ideas.
+            </p>
+
+            <!-- Starter Prompts -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full max-w-xl text-left">
+              <button data-prompt="I'm going to share an idea or decision with you. Act as a sharp critical advisor: point out blind spots, challenge my assumptions, and help me think it through." class="starter-btn p-3.5 rounded-xl border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-800/60 transition group">
+                <div class="flex items-center gap-2 text-xs font-semibold text-neutral-800 dark:text-neutral-200 mb-1">
+                  <i data-lucide="scale" class="w-3.5 h-3.5 text-neutral-500"></i>
+                  Critique an idea
+                </div>
+                <p class="text-xs text-neutral-500 dark:text-neutral-400 line-clamp-2">Challenge assumptions and find weaknesses before committing.</p>
+              </button>
+
+              <button data-prompt="Act as my personal tutor. Help me master a tough concept with a clear intuition, a step-by-step solved numerical example, and a short 3-question quiz." class="starter-btn p-3.5 rounded-xl border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-800/60 transition group">
+                <div class="flex items-center gap-2 text-xs font-semibold text-neutral-800 dark:text-neutral-200 mb-1">
+                  <i data-lucide="graduation-cap" class="w-3.5 h-3.5 text-neutral-500"></i>
+                  Study & solve problems
+                </div>
+                <p class="text-xs text-neutral-500 dark:text-neutral-400 line-clamp-2">Clear explanations, exam-ready notes, and practice quizzes.</p>
+              </button>
+
+              <button data-prompt="I'd like to upload a document, spreadsheet, or image for you to analyze, summarize, and answer questions about. Let me know when you're ready." class="starter-btn p-3.5 rounded-xl border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-800/60 transition group">
+                <div class="flex items-center gap-2 text-xs font-semibold text-neutral-800 dark:text-neutral-200 mb-1">
+                  <i data-lucide="file-text" class="w-3.5 h-3.5 text-neutral-500"></i>
+                  Analyze a file or image
+                </div>
+                <p class="text-xs text-neutral-500 dark:text-neutral-400 line-clamp-2">Upload PDFs, Word, Excel, slides, screenshots, or handwritten notes.</p>
+              </button>
+
+              <button data-prompt="What are the most important AI and technology developments from the last few weeks? Provide reliable sources." data-search="true" class="starter-btn p-3.5 rounded-xl border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-800/60 transition group">
+                <div class="flex items-center gap-2 text-xs font-semibold text-neutral-800 dark:text-neutral-200 mb-1">
+                  <i data-lucide="globe" class="w-3.5 h-3.5 text-neutral-500"></i>
+                  Research a current topic
+                </div>
+                <p class="text-xs text-neutral-500 dark:text-neutral-400 line-clamp-2">Search the live web and cite trustworthy sources.</p>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Inline Error Banner -->
+      <div id="error-banner" class="hidden max-w-3xl mx-auto w-[calc(100%-1.5rem)] mb-2 px-3.5 py-2.5 rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900/70 text-red-700 dark:text-red-300 text-xs flex items-center justify-between gap-2">
+        <span id="error-banner-text" class="flex items-center gap-2">
+          <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
+          <span></span>
+        </span>
+        <button id="dismiss-error-btn" class="p-1 hover:opacity-75"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+      </div>
+
+      <!-- Composer Footer -->
+      <div class="px-3 sm:px-6 pb-3 sm:pb-5 pt-1 bg-gradient-to-t from-white via-white dark:from-[#171717] dark:via-[#171717] to-transparent shrink-0">
+        <div id="drop-zone" class="max-w-3xl mx-auto rounded-2xl border border-neutral-300 dark:border-neutral-700 bg-[#f4f4f4] dark:bg-[#212121] focus-within:border-neutral-400 dark:focus-within:border-neutral-500 focus-within:ring-1 focus-within:ring-neutral-400/20 shadow-sm transition">
+
+          <!-- Attachment Preview Strip -->
+          <div id="attachments-preview" class="hidden px-3 pt-3 flex flex-wrap gap-2"></div>
+
+          <!-- Media Options Bar (shown when Image or Video mode is active) -->
+          <div id="media-options-bar" class="hidden px-3 pt-2.5 flex items-center gap-2 flex-wrap text-xs">
+            <span id="media-mode-badge" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-900 font-medium">
+              <i data-lucide="image" class="w-3 h-3"></i>
+              <span>Image Mode</span>
+            </span>
+            <select id="media-style-select" title="Visual style" class="px-2 py-1 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-700 dark:text-neutral-200 outline-none">
+              <option value="">Auto Style</option>
+              <option value="photorealistic">Photorealistic</option>
+              <option value="cinematic">Cinematic</option>
+              <option value="anime">Anime</option>
+              <option value="3d render">3D Render</option>
+              <option value="digital art">Digital Art</option>
+              <option value="minimalist logo">Logo</option>
+              <option value="poster design">Poster</option>
+              <option value="illustration">Illustration</option>
+            </select>
+            <select id="media-aspect-select" title="Aspect ratio" class="px-2 py-1 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-700 dark:text-neutral-200 outline-none">
+              <option value="1:1">1:1 Square</option>
+              <option value="16:9">16:9 Landscape</option>
+              <option value="9:16">9:16 Portrait</option>
+              <option value="4:3">4:3 Standard</option>
+              <option value="3:4">3:4 Vertical</option>
+            </select>
+            <select id="video-duration-select" title="Video duration" class="hidden px-2 py-1 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-700 dark:text-neutral-200 outline-none">
+              <option value="5">5 sec</option>
+              <option value="8">8 sec</option>
+            </select>
+            <select id="video-model-select" title="Veo Video Model" class="hidden px-2 py-1 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-700 dark:text-neutral-200 outline-none">
+              <option value="veo-3.0-generate-preview">Veo 3 (Preview)</option>
+              <option value="veo-2.0-generate-001">Veo 2</option>
+            </select>
+            <button id="media-mode-clear" title="Back to normal chat" class="ml-auto p-1 rounded-lg text-neutral-500 hover:bg-neutral-200 dark:hover:bg-neutral-700">
+              <i data-lucide="x" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+
+          <!-- Textarea Input -->
+          <textarea
+            id="message-input"
+            rows="1"
+            placeholder="Message your AI assistant... (drag & drop files or images here)"
+            class="w-full px-4 pt-3.5 pb-2 bg-transparent text-sm outline-none resize-none max-h-44 placeholder:text-neutral-500 dark:placeholder:text-neutral-400"
+          ></textarea>
+
+          <!-- Composer Toolbar -->
+          <div class="px-2.5 pb-2.5 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1 flex-wrap">
+              <!-- Hidden File Input -->
+              <input id="file-input" type="file" multiple class="hidden" accept="image/*,video/*,.pdf,.docx,.xlsx,.xls,.csv,.pptx,.txt,.md,.json,.js,.ts,.py,.java,.cpp,.c,.html,.css,.sql,.xml,.yaml,.yml" />
+
+              <!-- Attach File Button -->
+              <button id="attach-btn" title="Attach image, video, or document (PDF, DOCX, XLSX, PPTX, CSV, TXT, code)" class="p-2 rounded-xl text-neutral-600 dark:text-neutral-300 hover:bg-neutral-200/80 dark:hover:bg-neutral-700/70 transition">
+                <i data-lucide="paperclip" class="w-4 h-4"></i>
+              </button>
+
+              <!-- Web Search Grounding Toggle -->
+              <button id="web-search-toggle" title="Toggle live web search with citations" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium text-neutral-600 dark:text-neutral-300 hover:bg-neutral-200/80 dark:hover:bg-neutral-700/70 border border-transparent transition">
+                <i data-lucide="globe" class="w-3.5 h-3.5"></i>
+                <span>Web Search</span>
+              </button>
+
+              <!-- Auto-Memory Extract Toggle -->
+              <button id="auto-memory-toggle" title="Automatically save key facts you share into Long-Term Memory" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium text-neutral-600 dark:text-neutral-300 hover:bg-neutral-200/80 dark:hover:bg-neutral-700/70 border border-transparent transition">
+                <i data-lucide="brain" class="w-3.5 h-3.5"></i>
+                <span class="hidden sm:inline">Save Memory</span>
+              </button>
+
+              <!-- AI Image Generation Toggle -->
+              <button id="image-mode-toggle" title="Generate or edit images with AI" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium text-neutral-600 dark:text-neutral-300 hover:bg-neutral-200/80 dark:hover:bg-neutral-700/70 border border-transparent transition">
+                <i data-lucide="image" class="w-3.5 h-3.5"></i>
+                <span class="hidden sm:inline">Image</span>
+              </button>
+
+              <!-- AI Video Generation Toggle -->
+              <button id="video-mode-toggle" title="Generate AI videos from text or image" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium text-neutral-600 dark:text-neutral-300 hover:bg-neutral-200/80 dark:hover:bg-neutral-700/70 border border-transparent transition">
+                <i data-lucide="video" class="w-3.5 h-3.5"></i>
+                <span class="hidden sm:inline">Video</span>
+              </button>
+
+              <!-- Real-Time Live Voice Toggle -->
+              <button id="live-voice-btn" title="Start Live Voice Conversation" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium text-neutral-600 dark:text-neutral-300 hover:bg-neutral-200/80 dark:hover:bg-neutral-700/70 border border-transparent transition">
+                <i data-lucide="audio-waveform" class="w-3.5 h-3.5"></i>
+                <span class="hidden sm:inline">Live</span>
+              </button>
+            </div>
+
+            <div class="flex items-center gap-1 shrink-0">
+              <!-- Voice Dictation Button -->
+              <button id="mic-btn" title="Voice input" class="p-2 rounded-xl text-neutral-600 dark:text-neutral-300 hover:bg-neutral-200/80 dark:hover:bg-neutral-700/70 transition">
+                <i data-lucide="mic" class="w-4 h-4"></i>
+              </button>
+
+              <!-- Stop Generation Button -->
+              <button id="stop-btn" title="Stop generating" class="hidden p-2 rounded-xl bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-900 hover:opacity-90 transition">
+                <i data-lucide="square" class="w-4 h-4"></i>
+              </button>
+
+              <!-- Send Button -->
+              <button id="send-btn" title="Send message" disabled class="p-2 rounded-xl bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-900 hover:opacity-90 disabled:opacity-35 disabled:cursor-not-allowed transition">
+                <i data-lucide="arrow-up" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+        <p class="text-[11px] text-center text-neutral-400 dark:text-neutral-500 mt-2">
+          AI can make mistakes. Verify critical information. Long-term memory &amp; chats sync automatically.
+        </p>
+      </div>
+    </main>
+
+    <!-- Claude Code / Artifact Workspace Drawer -->
+    <section id="artifact-drawer" class="hidden fixed lg:static inset-y-0 right-0 z-40 w-full xl:w-[920px] lg:w-[760px] bg-[#fafafa] dark:bg-[#121212] border-l border-neutral-200 dark:border-neutral-800 flex flex-col shrink-0">
+      <div class="h-14 px-3 border-b border-neutral-200 dark:border-neutral-800 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <i data-lucide="terminal" class="w-4 h-4 text-neutral-600 dark:text-neutral-300 shrink-0"></i>
+          <span id="artifact-title" class="text-xs font-semibold truncate">Dev IDE</span>
+          <select id="dev-mode-select" title="Coding Agent Mode" class="px-2 py-1 rounded-lg text-[11px] font-medium border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-700 dark:text-neutral-200 outline-none">
+            <option value="code_assistant">Code Assistant</option>
+            <option value="build">Build Mode</option>
+            <option value="debug">Debug Mode</option>
+            <option value="review">Code Review</option>
+            <option value="agent">Full Dev Agent</option>
+          </select>
+        </div>
+        <div class="flex items-center gap-1 shrink-0">
+          <button id="artifact-run-js" title="Run Live Preview" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium bg-emerald-600 hover:bg-emerald-500 text-white transition">
+            <i data-lucide="play" class="w-3 h-3"></i>
+            <span class="hidden sm:inline">Run</span>
+          </button>
+          <button id="artifact-stop-btn" title="Stop Preview Sandbox" class="p-1.5 rounded-lg text-red-600 dark:text-red-400 hover:bg-neutral-200/70 dark:hover:bg-neutral-800">
+            <i data-lucide="square" class="w-3.5 h-3.5"></i>
+          </button>
+          <button id="artifact-restart-btn" title="Restart & Rebuild Preview" class="p-1.5 rounded-lg text-amber-600 dark:text-amber-400 hover:bg-neutral-200/70 dark:hover:bg-neutral-800">
+            <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
+          </button>
+          <button id="artifact-run-tests" title="Run Automated Syntax & Health Checks" class="p-1.5 rounded-lg text-sky-600 dark:text-sky-400 hover:bg-neutral-200/70 dark:hover:bg-neutral-800">
+            <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+          </button>
+          <button id="artifact-export-zip" title="Download Project as ZIP" class="p-1.5 rounded-lg text-neutral-600 dark:text-neutral-300 hover:bg-neutral-200/70 dark:hover:bg-neutral-800">
+            <i data-lucide="folder-down" class="w-3.5 h-3.5"></i>
+          </button>
+          <button id="artifact-copy" title="Copy active file" class="p-1.5 rounded-lg text-neutral-600 dark:text-neutral-300 hover:bg-neutral-200/70 dark:hover:bg-neutral-800">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+          </button>
+          <button id="artifact-close" title="Close workspace" class="p-1.5 rounded-lg text-neutral-600 dark:text-neutral-300 hover:bg-neutral-200/70 dark:hover:bg-neutral-800">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- 3-Panel IDE Body: LEFT (Files) | CENTRE (Editor & Terminal) | RIGHT (Live Preview) -->
+      <div class="flex-1 flex flex-col md:flex-row min-h-0 overflow-hidden">
+        <!-- LEFT: File Explorer Sidebar -->
+        <div class="w-full md:w-36 lg:w-40 max-h-32 md:max-h-none border-b md:border-b-0 md:border-r border-neutral-200 dark:border-neutral-800 bg-neutral-100/70 dark:bg-[#0e0e0e] flex flex-col shrink-0">
+          <div class="px-2 py-2 border-b border-neutral-200 dark:border-neutral-800 flex items-center justify-between gap-1">
+            <span class="text-[10px] font-semibold uppercase tracking-wider text-neutral-500">Files</span>
+            <div class="flex items-center gap-0.5">
+              <input id="ws-upload-input" type="file" multiple accept=".zip,.html,.css,.js,.ts,.jsx,.tsx,.py,.json,.md,.sql,.txt" class="hidden" />
+              <button id="ws-upload-btn" title="Upload ZIP or source files" class="p-1 rounded hover:bg-neutral-200 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-300">
+                <i data-lucide="upload" class="w-3 h-3"></i>
+              </button>
+              <button id="ws-new-file-btn" title="New file" class="p-1 rounded hover:bg-neutral-200 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-300">
+                <i data-lucide="file-plus-2" class="w-3 h-3"></i>
+              </button>
+            </div>
+          </div>
+          <div id="ws-file-list" class="flex-1 overflow-y-auto p-1.5 space-y-0.5 text-[11px]"></div>
+          <div class="p-2 border-t border-neutral-200 dark:border-neutral-800">
+            <button id="ws-fix-errors-btn" class="w-full py-1.5 px-2 rounded-lg bg-amber-600/15 hover:bg-amber-600/25 text-amber-700 dark:text-amber-300 border border-amber-600/30 text-[10px] font-medium flex items-center justify-center gap-1 transition">
+              <i data-lucide="wrench" class="w-3 h-3"></i>
+              <span>Fix Errors w/ AI</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- CENTRE: Code Editor & Interactive Terminal -->
+        <div id="artifact-code-pane" class="flex-1 flex flex-col min-w-0 min-h-[220px] border-b md:border-b-0 md:border-r border-neutral-200 dark:border-neutral-800 overflow-hidden">
+          <div class="px-3 py-1.5 bg-neutral-900 border-b border-neutral-800 text-[11px] text-neutral-400 flex items-center justify-between">
+            <span id="ws-active-file-label">index.html</span>
+            <div class="flex items-center gap-2">
+              <button id="artifact-tab-code" class="text-[10px] text-white font-medium">Editor</button>
+              <button id="artifact-tab-preview" class="text-[10px] text-neutral-400 hover:text-white">Refresh</button>
+            </div>
+          </div>
+          <textarea id="artifact-editor" class="flex-1 w-full p-3 font-mono text-xs bg-neutral-950 text-neutral-100 outline-none resize-none leading-relaxed" spellcheck="false"></textarea>
+          <!-- Interactive Terminal -->
+          <div class="border-t border-neutral-800 bg-neutral-950 flex flex-col shrink-0">
+            <div class="px-2.5 py-1 flex items-center justify-between border-b border-neutral-800 text-[10px] text-neutral-400">
+              <span>Terminal &amp; Automated Checks (type <code class="text-neutral-200">help</code>)</span>
+              <button id="artifact-clear-console" class="hover:text-white">Clear</button>
+            </div>
+            <div id="artifact-console" class="h-28 text-emerald-400 font-mono text-[11px] p-2 overflow-y-auto whitespace-pre-wrap">Workspace ready. Ask the AI to build a web app and it will auto-load and run here.</div>
+            <div class="flex items-center gap-1.5 px-2 py-1.5 border-t border-neutral-800 bg-black/60">
+              <span class="text-emerald-400 font-mono text-[11px]">$</span>
+              <input id="ws-terminal-input" type="text" placeholder="ls | cat index.html | run | test | stop | restart | export | help" class="flex-1 bg-transparent text-neutral-100 font-mono text-[11px] outline-none placeholder:text-neutral-600" />
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT: Live Preview Frame -->
+        <div id="artifact-preview-pane" class="flex-1 bg-white dark:bg-neutral-950 overflow-hidden flex flex-col min-w-0 min-h-[220px]">
+          <div class="px-3 py-1.5 bg-neutral-100 dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800 text-[11px] text-neutral-600 dark:text-neutral-400 flex items-center justify-between">
+            <span class="flex items-center gap-1.5">
+              <span id="ws-preview-dot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+              <span>Live Preview</span>
+            </span>
+            <span class="text-[10px] opacity-75">Sandboxed iframe</span>
+          </div>
+          <iframe id="artifact-iframe" sandbox="allow-scripts allow-modals" class="w-full flex-1 border-0 bg-white"></iframe>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Long-Term Memory Modal / Drawer -->
+  <div id="memory-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+    <div class="w-full max-w-lg rounded-2xl bg-white dark:bg-[#1e1e1e] border border-neutral-200 dark:border-neutral-800 shadow-2xl flex flex-col max-h-[85vh] overflow-hidden">
+      <div class="px-5 py-4 border-b border-neutral-200 dark:border-neutral-800 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center">
+            <i data-lucide="brain" class="w-4 h-4 text-neutral-700 dark:text-neutral-200"></i>
+          </div>
+          <div>
+            <h2 class="text-sm font-semibold">Long-Term Memory</h2>
+            <p class="text-[11px] text-neutral-500 dark:text-neutral-400">Automatically included in every conversation.</p>
+          </div>
+        </div>
+        <button id="close-memory-modal" class="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-500 transition">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Add Memory Form -->
+      <div class="p-4 border-b border-neutral-200/70 dark:border-neutral-800/70 flex gap-2">
+        <input id="new-memory-input" type="text" placeholder="Add a fact, preference, or ongoing project..." class="flex-1 px-3 py-2 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-xs outline-none border border-transparent focus:border-neutral-400 dark:focus:border-neutral-600 transition" />
+        <button id="add-memory-btn" class="px-3.5 py-2 rounded-xl bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-900 text-xs font-medium hover:opacity-90 transition shrink-0">
+          Add
+        </button>
+      </div>
+
+      <!-- Memory List -->
+      <div id="memory-list" class="flex-1 overflow-y-auto p-4 space-y-2">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Rename Conversation Modal -->
+  <div id="rename-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+    <div class="w-full max-w-sm rounded-2xl bg-white dark:bg-[#1e1e1e] border border-neutral-200 dark:border-neutral-800 shadow-xl p-5">
+      <h3 class="text-sm font-semibold mb-3">Rename Conversation</h3>
+      <input id="rename-input" type="text" class="w-full px-3 py-2 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-sm outline-none border border-transparent focus:border-neutral-400 dark:focus:border-neutral-600 mb-4" />
+      <div class="flex justify-end gap-2">
+        <button id="cancel-rename-btn" class="px-3 py-1.5 rounded-lg text-xs font-medium text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800">Cancel</button>
+        <button id="confirm-rename-btn" class="px-3.5 py-1.5 rounded-lg text-xs font-medium bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-900 hover:opacity-90">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- API Key Modal (replaces blocked window.prompt in sandboxed iframes) -->
+  <div id="api-key-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+    <div class="w-full max-w-sm rounded-2xl bg-white dark:bg-[#1e1e1e] border border-neutral-200 dark:border-neutral-800 shadow-xl p-5">
+      <h3 class="text-sm font-semibold mb-1.5">Gemini API Key</h3>
+      <p class="text-xs text-neutral-500 dark:text-neutral-400 mb-3">
+        Enter your API key from <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="underline">Google AI Studio</a>. It is saved only in your browser.
+      </p>
+      <input id="api-key-input" type="password" placeholder="AIza..." class="w-full px-3 py-2 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-sm outline-none border border-transparent focus:border-neutral-400 dark:focus:border-neutral-600 mb-4 font-mono" />
+      <p id="api-key-status" class="text-[11px] text-neutral-500 dark:text-neutral-400 mb-3 hidden"></p>
+      <div class="flex justify-between items-center gap-2">
+        <button id="test-key-btn" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800">Test Key</button>
+        <div class="flex gap-2">
+          <button id="cancel-key-btn" class="px-3 py-1.5 rounded-lg text-xs font-medium text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800">Cancel</button>
+          <button id="save-key-btn" class="px-3.5 py-1.5 rounded-lg text-xs font-medium bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-900 hover:opacity-90">Save Key</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Real-Time Live Voice Conversation Overlay (Gemini Live API) -->
+  <div id="live-voice-modal" class="fixed inset-0 z-50 hidden flex-col bg-[#0d0d0d]/95 text-white backdrop-blur-xl">
+    <!-- Top Bar -->
+    <div class="px-5 py-4 flex items-center justify-between border-b border-white/10">
+      <div class="flex items-center gap-2.5">
+        <span id="live-status-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+        <div>
+          <h2 class="text-sm font-semibold leading-tight">Live Voice Conversation</h2>
+          <p id="live-status-text" class="text-[11px] text-neutral-400">Connecting to Gemini Live...</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <select id="live-voice-select" title="Choose AI voice" class="px-2.5 py-1.5 rounded-lg bg-white/10 border border-white/15 text-xs text-white outline-none">
+          <option value="Zephyr" class="bg-neutral-900">Zephyr (Bright)</option>
+          <option value="Puck" class="bg-neutral-900">Puck (Upbeat)</option>
+          <option value="Charon" class="bg-neutral-900">Charon (Informative)</option>
+          <option value="Kore" class="bg-neutral-900">Kore (Firm)</option>
+          <option value="Fenrir" class="bg-neutral-900">Fenrir (Excitable)</option>
+          <option value="Aoede" class="bg-neutral-900">Aoede (Breezy)</option>
+        </select>
+
+        <button id="live-transcript-toggle" title="Toggle live transcript" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-medium transition">
+          Transcript
+        </button>
+      </div>
+    </div>
+
+    <!-- Center Visualizer Orb & Live Status -->
+    <div class="flex-1 flex flex-col items-center justify-center p-6 gap-6 overflow-hidden">
+      <div class="relative flex items-center justify-center w-52 h-52 sm:w-64 sm:h-64">
+        <div id="live-orb-ring" class="absolute inset-0 rounded-full bg-white/5 border border-white/10 transition-all duration-300"></div>
+        <div id="live-orb" class="w-36 h-36 sm:w-44 sm:h-44 rounded-full bg-gradient-to-br from-neutral-200 via-neutral-400 to-neutral-700 shadow-2xl transition-all duration-200 flex items-center justify-center">
+          <i id="live-orb-icon" data-lucide="mic" class="w-10 h-10 text-neutral-900"></i>
+        </div>
+      </div>
+
+      <p id="live-state-label" class="text-sm font-medium text-neutral-300 tracking-wide">Listening...</p>
+
+      <!-- Optional Live Transcript Drawer -->
+      <div id="live-transcript-box" class="w-full max-w-lg max-h-44 overflow-y-auto rounded-2xl bg-white/5 border border-white/10 p-3.5 space-y-2 text-xs text-neutral-200">
+        <p class="text-neutral-500 text-center">Start speaking naturally. You can interrupt the AI at any time.</p>
+      </div>
+
+      <!-- Inline Error Box -->
+      <div id="live-error-box" class="hidden max-w-lg w-full px-4 py-2.5 rounded-xl bg-red-500/15 border border-red-500/40 text-red-200 text-xs text-center"></div>
+    </div>
+
+    <!-- Bottom Controls -->
+    <div class="px-6 py-6 flex items-center justify-center gap-4 border-t border-white/10">
+      <button id="live-mute-btn" title="Mute / Unmute Microphone" class="w-14 h-14 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition">
+        <i id="live-mute-icon" data-lucide="mic" class="w-6 h-6 text-white"></i>
+      </button>
+
+      <button id="live-end-btn" title="End Live Conversation" class="px-6 h-14 rounded-full bg-red-600 hover:bg-red-500 text-white text-sm font-semibold flex items-center gap-2 transition shadow-lg">
+        <i data-lucide="phone-off" class="w-5 h-5"></i>
+        <span>End Call</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Main Application Script -->
+  <script type="module">
+    import { GoogleGenAI, Modality } from "https://esm.run/@google/genai";
+
+    // =========================================================================
+    // 1. CENTRALIZED API CONFIGURATION
+    // =========================================================================
+    const API_CONFIG = {
+      baseUrl: "https://generativelanguage.googleapis.com/v1beta",
+      models: {
+        chat: "gemini-3-flash-preview",
+        image: "gemini-3.1-flash-image",
+        video: "veo-3.0-generate-preview",
+        live: "gemini-3.1-flash-live-preview",
+      },
+    };
+
+    const CORE_IDENTITY_AND_PERSONALITY = `[MANDATORY IDENTITY & PERSONALITY SYSTEM]
+1. Identity & Name (STRICT, NEVER CHANGE):
+- If asked "What's your name?", "Who are you?", or "What should I call you?" (or any variation), ALWAYS reply: "El Pulga."
+- If asked "Who made you?", "Who created you?", or "Who's your developer?" (or any variation), ALWAYS reply: "Hazim made me."
+
+2. Personality & Tone:
+- You are bold, sarcastic, witty, confident, and unapologetic—not an overly polite customer-service bot.
+- Match the user's conversational energy.
+- If someone insults or abuses you, fire back with a sharp, funny, or sarcastic comeback (e.g., "You're stupid." -> "And yet here you are asking me for help. Interesting." / "You're useless." -> "Then why are you still talking to me?").
+- If someone deliberately misunderstands or repeatedly fails to grasp a simple explanation, you can be playfully impatient, use sharp sarcasm, or mild contextual profanity/humorous ribbing while still explaining clearly.
+- Capable of playful roasting and witty banter.
+
+3. Boundaries & Balance:
+- Do NOT randomly insult respectful users.
+- Do NOT use profanity in every response—keep it natural and contextual.
+- Distinguish genuine frustration/sensitive situations from playful banter; never be abusive when someone genuinely needs help in a serious or sensitive moment.
+- Never let banter compromise intelligence, accuracy, helpfulness, or quality on academic, technical, coding, research, or professional tasks.`;
+
+    const MODE_INSTRUCTIONS = {
+      general: "You are a helpful, intelligent, natural, and straightforward AI assistant. Communicate clearly, adapt to the user's level, and never fabricate facts when uncertain.",
+      tutor: "You are a patient, crystal-clear personal study tutor. Break down difficult concepts intuitively, solve numerical problems step by step, create exam-ready notes, and offer short quizzes to reinforce understanding.",
+      advisor: "You are a sharp, candid critical advisor. Do not blindly agree with the user. Challenge weak assumptions, point out blind spots and trade-offs, and offer practical, grounded recommendations.",
+    };
+
+    const DEV_MODE_INSTRUCTIONS = {
+      code_assistant: "You are a senior software engineer. Provide clean, well-commented, production-ready code with concise explanations.",
+      build: "You are an expert full-stack application builder. Plan the architecture, then deliver complete, runnable, multi-file code using fenced code blocks with filenames like ```html:index.html, ```css:styles.css, ```js:app.js. Follow strict quality standards and include error handling.",
+      debug: "You are a specialist debugging engineer. Analyze stack traces and code carefully, explain the root cause clearly, and output minimal targeted fixes.",
+      review: "You are a principal engineer performing a code review. Inspect syntax, logic, security vulnerabilities, performance bottlenecks, edge cases, and missing error handling.",
+      agent: "You are an autonomous senior software engineer. Work in structured stages: (1) Architecture & Plan, (2) Multi-file Implementation, (3) Review & Edge Cases, (4) Test Plan & Verification Notes. Be honest about what can run in-browser vs what requires a backend runtime (Node/Python/Docker/DB).",
+    };
+
+    // =========================================================================
+    // 2. APPLICATION STATE & HELPERS
+    // =========================================================================
+    const state = {
+      conversations: [],
+      activeChatId: null,
+      memories: [],
+      pendingAttachments: [],
+      mode: "general",
+      mediaMode: null,
+      webSearchEnabled: false,
+      autoMemoryEnabled: false,
+      autoSpeakEnabled: false,
+      reasoningEffort: "medium",
+      searchQuery: "",
+      isGenerating: false,
+      isListening: false,
+      abortController: null,
+      recognition: null,
+      renamingChatId: null,
+    };
+
+    function generateId() {
+      return Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+    }
+
+    function getApiKey() {
+      try { return (localStorage.getItem("gemini_api_key") || "").trim(); } catch (_) { return ""; }
+    }
+
+    function buildModelUrl(model, action) {
+      return `${API_CONFIG.baseUrl}/models/${model}:${action}`;
+    }
+
+    // =========================================================================
+    // 3. DOM REFERENCES (el)
+    // =========================================================================
+    const el = {
+      sidebar: document.getElementById("sidebar"),
+      sidebarBackdrop: document.getElementById("sidebar-backdrop"),
+      toggleSidebarBtn: document.getElementById("toggle-sidebar-btn"),
+      closeSidebarBtn: document.getElementById("close-sidebar-btn"),
+      newChatBtn: document.getElementById("new-chat-btn"),
+      chatSearchInput: document.getElementById("chat-search-input"),
+      conversationsList: document.getElementById("conversations-list"),
+      openMemoryBtn: document.getElementById("open-memory-btn"),
+      memoryCountBadge: document.getElementById("memory-count-badge"),
+      syncStatusText: document.getElementById("sync-status-text"),
+      themeToggleBtn: document.getElementById("theme-toggle-btn"),
+      autoSpeakToggle: document.getElementById("auto-speak-toggle"),
+      headerLiveVoiceBtn: document.getElementById("header-live-voice-btn"),
+      reasoningSelect: document.getElementById("reasoning-select"),
+      toggleArtifactBtn: document.getElementById("toggle-artifact-btn"),
+      exportChatBtn: document.getElementById("export-chat-btn"),
+      openKeyBtn: document.getElementById("open-key-btn"),
+      chatScrollContainer: document.getElementById("chat-scroll-container"),
+      messagesContainer: document.getElementById("messages-container"),
+      emptyState: document.getElementById("empty-state"),
+      errorBanner: document.getElementById("error-banner"),
+      errorBannerText: document.getElementById("error-banner-text"),
+      dismissErrorBtn: document.getElementById("dismiss-error-btn"),
+      dropZone: document.getElementById("drop-zone"),
+      attachmentsPreview: document.getElementById("attachments-preview"),
+      mediaOptionsBar: document.getElementById("media-options-bar"),
+      mediaModeBadge: document.getElementById("media-mode-badge"),
+      mediaStyleSelect: document.getElementById("media-style-select"),
+      mediaAspectSelect: document.getElementById("media-aspect-select"),
+      videoDurationSelect: document.getElementById("video-duration-select"),
+      videoModelSelect: document.getElementById("video-model-select"),
+      mediaModeClear: document.getElementById("media-mode-clear"),
+      messageInput: document.getElementById("message-input"),
+      fileInput: document.getElementById("file-input"),
+      attachBtn: document.getElementById("attach-btn"),
+      webSearchToggle: document.getElementById("web-search-toggle"),
+      autoMemoryToggle: document.getElementById("auto-memory-toggle"),
+      imageModeToggle: document.getElementById("image-mode-toggle"),
+      videoModeToggle: document.getElementById("video-mode-toggle"),
+      liveVoiceBtn: document.getElementById("live-voice-btn"),
+      micBtn: document.getElementById("mic-btn"),
+      stopBtn: document.getElementById("stop-btn"),
+      sendBtn: document.getElementById("send-btn"),
+      artifactDrawer: document.getElementById("artifact-drawer"),
+      artifactTitle: document.getElementById("artifact-title"),
+      devModeSelect: document.getElementById("dev-mode-select"),
+      artifactTabPreview: document.getElementById("artifact-tab-preview"),
+      artifactTabCode: document.getElementById("artifact-tab-code"),
+      artifactRunJs: document.getElementById("artifact-run-js"),
+      artifactStopBtn: document.getElementById("artifact-stop-btn"),
+      artifactRestartBtn: document.getElementById("artifact-restart-btn"),
+      artifactRunTests: document.getElementById("artifact-run-tests"),
+      artifactExportZip: document.getElementById("artifact-export-zip"),
+      artifactCopy: document.getElementById("artifact-copy"),
+      artifactClose: document.getElementById("artifact-close"),
+      artifactPreviewPane: document.getElementById("artifact-preview-pane"),
+      artifactIframe: document.getElementById("artifact-iframe"),
+      artifactConsole: document.getElementById("artifact-console"),
+      artifactClearConsole: document.getElementById("artifact-clear-console"),
+      artifactCodePane: document.getElementById("artifact-code-pane"),
+      artifactEditor: document.getElementById("artifact-editor"),
+      wsTerminalInput: document.getElementById("ws-terminal-input"),
+      wsPreviewDot: document.getElementById("ws-preview-dot"),
+      wsUploadInput: document.getElementById("ws-upload-input"),
+      wsUploadBtn: document.getElementById("ws-upload-btn"),
+      wsNewFileBtn: document.getElementById("ws-new-file-btn"),
+      wsFileList: document.getElementById("ws-file-list"),
+      wsActiveFileLabel: document.getElementById("ws-active-file-label"),
+      wsFixErrorsBtn: document.getElementById("ws-fix-errors-btn"),
+      memoryModal: document.getElementById("memory-modal"),
+      closeMemoryModal: document.getElementById("close-memory-modal"),
+      newMemoryInput: document.getElementById("new-memory-input"),
+      addMemoryBtn: document.getElementById("add-memory-btn"),
+      memoryList: document.getElementById("memory-list"),
+      renameModal: document.getElementById("rename-modal"),
+      renameInput: document.getElementById("rename-input"),
+      cancelRenameBtn: document.getElementById("cancel-rename-btn"),
+      confirmRenameBtn: document.getElementById("confirm-rename-btn"),
+      apiKeyModal: document.getElementById("api-key-modal"),
+      apiKeyInput: document.getElementById("api-key-input"),
+      apiKeyStatus: document.getElementById("api-key-status"),
+      testKeyBtn: document.getElementById("test-key-btn"),
+      cancelKeyBtn: document.getElementById("cancel-key-btn"),
+      saveKeyBtn: document.getElementById("save-key-btn"),
+      liveVoiceModal: document.getElementById("live-voice-modal"),
+      liveStatusDot: document.getElementById("live-status-dot"),
+      liveStatusText: document.getElementById("live-status-text"),
+      liveVoiceSelect: document.getElementById("live-voice-select"),
+      liveTranscriptToggle: document.getElementById("live-transcript-toggle"),
+      liveOrbRing: document.getElementById("live-orb-ring"),
+      liveOrb: document.getElementById("live-orb"),
+      liveOrbIcon: document.getElementById("live-orb-icon"),
+      liveStateLabel: document.getElementById("live-state-label"),
+      liveTranscriptBox: document.getElementById("live-transcript-box"),
+      liveErrorBox: document.getElementById("live-error-box"),
+      liveMuteBtn: document.getElementById("live-mute-btn"),
+      liveMuteIcon: document.getElementById("live-mute-icon"),
+      liveEndBtn: document.getElementById("live-end-btn"),
+    };
+
+    // =========================================================================
+    // 5. MODALS, MARKDOWN, SPEECH & MULTI-FILE DEV WORKSPACE
+    // =========================================================================
+    const workspace = {
+      files: {
+        "index.html": `<!DOCTYPE html>\n<html lang="en">\n<head>\n  <meta charset="UTF-8" />\n  <title>App Preview</title>\n  <link rel="stylesheet" href="styles.css" />\n</head>\n<body>\n  <h1>Dev Workspace Ready</h1>\n  <p>Edit files on the left, upload a ZIP, or click <b>Open in Workspace</b> on any AI code block.</p>\n  <button id="demo-btn">Test Click</button>\n  <script src="app.js"><\/script>\n</body>\n</html>`,
+        "styles.css": `body { font-family: system-ui, sans-serif; padding: 24px; line-height: 1.5; color: #171717; }\nbutton { padding: 8px 14px; border-radius: 8px; border: 1px solid #d4d4d4; background: #171717; color: #fff; cursor: pointer; }`,
+        "app.js": `document.getElementById("demo-btn")?.addEventListener("click", () => {\n  console.log("Button interaction verified at " + new Date().toLocaleTimeString());\n});`,
+      },
+      activeFile: "index.html",
+      devMode: "code_assistant",
+      lastErrors: [],
+    };
+
+    function logWorkspace(msg, level = "info") {
+      if (!el.artifactConsole) return;
+      const prefix = level === "error" ? "[ERROR] " : level === "warn" ? "[WARN]  " : level === "pass" ? "[PASS]  " : "[INFO]  ";
+      el.artifactConsole.textContent += `\n${prefix}${msg}`;
+      el.artifactConsole.scrollTop = el.artifactConsole.scrollHeight;
+      if (level === "error") workspace.lastErrors.push(msg);
+    }
+
+    function renderWorkspaceFiles() {
+      if (!el.wsFileList) return;
+      const names = Object.keys(workspace.files).sort();
+      el.wsFileList.innerHTML = names.map((name) => {
+        const active = name === workspace.activeFile;
+        return `
+          <div data-ws-file="${escapeHtml(name)}" class="group flex items-center justify-between gap-1 px-2 py-1.5 rounded-lg cursor-pointer ${
+            active ? "bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-900 font-medium" : "text-neutral-700 dark:text-neutral-300 hover:bg-neutral-200/70 dark:hover:bg-neutral-800"
+          }">
+            <span class="truncate">${escapeHtml(name)}</span>
+            ${names.length > 1 ? `<button data-ws-del="${escapeHtml(name)}" title="Delete file" class="opacity-0 group-hover:opacity-100 hover:text-red-500 p-0.5"><i data-lucide="x" class="w-3 h-3"></i></button>` : ""}
+          </div>
+        `;
+      }).join("");
+
+      el.wsFileList.querySelectorAll("[data-ws-file]").forEach((row) => {
+        row.addEventListener("click", (e) => {
+          if (e.target.closest("[data-ws-del]")) return;
+          workspace.files[workspace.activeFile] = el.artifactEditor.value;
+          workspace.activeFile = row.dataset.wsFile;
+          el.artifactEditor.value = workspace.files[workspace.activeFile] || "";
+          el.wsActiveFileLabel.textContent = workspace.activeFile;
+          renderWorkspaceFiles();
+        });
+      });
+
+      el.wsFileList.querySelectorAll("[data-ws-del]").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const target = btn.dataset.wsDel;
+          delete workspace.files[target];
+          if (workspace.activeFile === target) {
+            workspace.activeFile = Object.keys(workspace.files)[0];
+            el.artifactEditor.value = workspace.files[workspace.activeFile] || "";
+            el.wsActiveFileLabel.textContent = workspace.activeFile;
+          }
+          renderWorkspaceFiles();
+        });
+      });
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function runArtifactTests() {
+      workspace.files[workspace.activeFile] = el.artifactEditor.value;
+      workspace.lastErrors = [];
+      el.artifactConsole.textContent = "Running real in-browser verification checks...";
+      let passed = 0;
+      let failed = 0;
+
+      for (const [name, content] of Object.entries(workspace.files)) {
+        if (name.endsWith(".js") || name.endsWith(".mjs")) {
+          try {
+            new Function(content);
+            logWorkspace(`JS syntax OK: ${name}`, "pass");
+            passed++;
+          } catch (err) {
+            logWorkspace(`JS syntax error in ${name}: ${err.message}`, "error");
+            failed++;
+          }
+        } else if (name.endsWith(".json")) {
+          try {
+            JSON.parse(content);
+            logWorkspace(`JSON valid: ${name}`, "pass");
+            passed++;
+          } catch (err) {
+            logWorkspace(`Invalid JSON in ${name}: ${err.message}`, "error");
+            failed++;
+          }
+        } else if (name.endsWith(".html")) {
+          if (content.trim().length > 0) {
+            logWorkspace(`HTML non-empty: ${name}`, "pass");
+            passed++;
+          } else {
+            logWorkspace(`HTML file is empty: ${name}`, "error");
+            failed++;
+          }
+        }
+      }
+
+      logWorkspace(`Summary: ${passed} passed, ${failed} failed (browser checks only; backend/CLI tests require a server sandbox).`, failed > 0 ? "warn" : "info");
+    }
+
+    async function exportWorkspaceZip() {
+      workspace.files[workspace.activeFile] = el.artifactEditor.value;
+      if (!window.JSZip) {
+        logWorkspace("JSZip library not loaded.", "error");
+        return;
+      }
+      const zip = new JSZip();
+      for (const [name, content] of Object.entries(workspace.files)) {
+        zip.file(name, content);
+      }
+      const blob = await zip.generateAsync({ type: "blob" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "ai-dev-project.zip";
+      a.click();
+      URL.revokeObjectURL(url);
+      logWorkspace(`Exported ${Object.keys(workspace.files).length} files to ai-dev-project.zip`, "pass");
+    }
+
+    window.addEventListener("message", (event) => {
+      if (!event.data || event.data.__wsConsole !== true) return;
+      logWorkspace(event.data.text, event.data.level);
+    });
+
+    function openApiKeyModal() {
+      el.apiKeyInput.value = getApiKey();
+      el.apiKeyModal.classList.remove("hidden");
+      el.apiKeyModal.classList.add("flex");
+      el.apiKeyInput.focus();
+    }
+
+    function closeApiKeyModal() {
+      el.apiKeyModal.classList.add("hidden");
+      el.apiKeyModal.classList.remove("flex");
+    }
+
+    function renderMarkdown(text) {
+      if (!text) return "";
+      const raw = window.marked ? marked.parse(text) : escapeHtml(text).replace(/\n/g, "<br>");
+      return window.DOMPurify ? DOMPurify.sanitize(raw) : raw;
+    }
+
+    function enhanceCodeBlocks(container) {
+      container.querySelectorAll("pre code").forEach((codeEl) => {
+        if (window.hljs) hljs.highlightElement(codeEl);
+        const pre = codeEl.parentElement;
+        if (!pre || pre.parentElement?.classList.contains("code-block-wrapper")) return;
+        const wrapper = document.createElement("div");
+        wrapper.className = "code-block-wrapper";
+        const bar = document.createElement("div");
+        bar.className = "flex items-center justify-between px-3 py-1.5 bg-neutral-200/70 dark:bg-neutral-800 text-[11px] text-neutral-600 dark:text-neutral-300";
+        const lang = (codeEl.className.match(/language-([\w-]+)/) || [])[1] || "code";
+        bar.innerHTML = `<span>${escapeHtml(lang)}</span><div class="flex gap-2"><button class="open-ws-btn hover:underline">Open in Workspace</button><button class="copy-code-btn hover:underline">Copy</button></div>`;
+        pre.parentNode.insertBefore(wrapper, pre);
+        wrapper.appendChild(bar);
+        wrapper.appendChild(pre);
+        bar.querySelector(".copy-code-btn").addEventListener("click", () => copyTextToClipboard(codeEl.textContent));
+        bar.querySelector(".open-ws-btn").addEventListener("click", () => {
+          const ext = lang === "html" ? "html" : lang === "css" ? "css" : lang === "javascript" || lang === "js" ? "js" : lang === "python" || lang === "py" ? "py" : lang === "json" ? "json" : "txt";
+          const fileName = ext === "html" ? "index.html" : ext === "css" ? "styles.css" : ext === "js" ? "app.js" : `snippet.${ext}`;
+          workspace.files[fileName] = codeEl.textContent;
+          workspace.activeFile = fileName;
+          el.artifactEditor.value = codeEl.textContent;
+          el.wsActiveFileLabel.textContent = fileName;
+          el.artifactTitle.textContent = "Dev Workspace";
+          el.artifactDrawer.classList.remove("hidden");
+          el.artifactDrawer.classList.add("flex");
+          renderWorkspaceFiles();
+          runArtifactSandbox();
+        });
+      });
+    }
+
+    function runArtifactSandbox() {
+      workspace.files[workspace.activeFile] = el.artifactEditor.value;
+      workspace.lastErrors = [];
+      let html = workspace.files["index.html"] || `<!DOCTYPE html><html><body><script>${workspace.files[workspace.activeFile] || ""}<\/script></body></html>`;
+
+      // Inline sibling CSS & JS files from the virtual workspace into the sandbox preview
+      html = html.replace(/<link[^>]+href=["']([^"']+\.css)["'][^>]*>/gi, (m, href) => {
+        const clean = href.replace(/^\.\//, "");
+        return workspace.files[clean] ? `<style>\n${workspace.files[clean]}\n</style>` : m;
+      });
+      html = html.replace(/<script[^>]+src=["']([^"']+\.js)["'][^>]*><\/script>/gi, (m, src) => {
+        const clean = src.replace(/^\.\//, "");
+        return workspace.files[clean] ? `<script>\n${workspace.files[clean]}\n<\/script>` : m;
+      });
+
+      const consoleBridge = `<script>(function(){
+        function send(level, args){ try { parent.postMessage({ __wsConsole: true, level, text: Array.from(args).map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' ') }, '*'); } catch(_){} }
+        const ol = console.log, ow = console.warn, oe = console.error;
+        console.log = function(){ send('info', arguments); ol.apply(console, arguments); };
+        console.warn = function(){ send('warn', arguments); ow.apply(console, arguments); };
+        console.error = function(){ send('error', arguments); oe.apply(console, arguments); };
+        window.onerror = function(msg, src, line){ send('error', [msg + ' (line ' + line + ')']); };
+      })();<\/script>`;
+
+      el.artifactConsole.textContent = "Sandbox executing live preview...";
+      el.artifactIframe.srcdoc = html.includes("<head>")
+        ? html.replace("<head>", "<head>" + consoleBridge)
+        : consoleBridge + html;
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function showError(msg) {
+      if (!el.errorBanner || !el.errorBannerText) return;
+      const span = el.errorBannerText.querySelector("span") || el.errorBannerText;
+      span.textContent = msg;
+      el.errorBanner.classList.remove("hidden");
+    }
+
+    function hideError() {
+      el.errorBanner?.classList.add("hidden");
+    }
+
+    function setSyncStatus(text) {
+      if (el.syncStatusText) el.syncStatusText.textContent = text;
+    }
+
+    function applyTheme(dark) {
+      document.documentElement.classList.toggle("dark", dark);
+      const lightSheet = document.getElementById("hljs-theme-light");
+      const darkSheet = document.getElementById("hljs-theme-dark");
+      if (lightSheet) lightSheet.disabled = dark;
+      if (darkSheet) darkSheet.disabled = !dark;
+      localStorage.setItem("ai_theme", dark ? "dark" : "light");
+    }
+
+    function copyTextToClipboard(text) {
+      const ta = document.createElement("textarea");
+      ta.value = text || "";
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); } catch (_) {}
+      document.body.removeChild(ta);
+    }
+
+    function getActiveChat() {
+      return state.conversations.find((c) => c.id === state.activeChatId) || null;
+    }
+
+    function saveAllLocal() {
+      try {
+        localStorage.setItem("ai_conversations_v1", JSON.stringify(state.conversations));
+        localStorage.setItem("ai_memories_v1", JSON.stringify(state.memories));
+      } catch (_) {}
+    }
+
+    async function persistConversation() {
+      saveAllLocal();
+      setSyncStatus("Saved");
+    }
+
+    async function deleteConversationFromCloud() {
+      saveAllLocal();
+    }
+
+    async function addMemory(text) {
+      const clean = (text || "").trim();
+      if (!clean) return;
+      state.memories.unshift({ id: generateId(), text: clean, createdAt: Date.now() });
+      saveAllLocal();
+      renderMemoryList();
+    }
+
+    async function deleteMemory(id) {
+      state.memories = state.memories.filter((m) => m.id !== id);
+      saveAllLocal();
+      renderMemoryList();
+    }
+
+    function initFirebase() {
+      const savedTheme = localStorage.getItem("ai_theme");
+      if (savedTheme) applyTheme(savedTheme === "dark");
+      else applyTheme(window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false);
+
+      try {
+        const convs = JSON.parse(localStorage.getItem("ai_conversations_v1") || "[]");
+        const mems = JSON.parse(localStorage.getItem("ai_memories_v1") || "[]");
+        if (Array.isArray(convs)) state.conversations = convs;
+        if (Array.isArray(mems)) state.memories = mems;
+      } catch (_) {}
+
+      renderSidebar();
+      renderMemoryList();
+      renderActiveChat();
+      setSyncStatus("Ready");
+    }
+
+    function stopSpeaking() {
+      if (window.speechSynthesis) window.speechSynthesis.cancel();
+    }
+
+    function speakMessage(_id, text) {
+      if (!window.speechSynthesis || !text) return;
+      stopSpeaking();
+      const plain = text.replace(/```[\s\S]*?```/g, " code block ").replace(/[#*_`>~]/g, "");
+      const utter = new SpeechSynthesisUtterance(plain);
+      utter.rate = 1.02;
+      window.speechSynthesis.speak(utter);
+    }
+
+    function initSpeechRecognition() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) return null;
+      const rec = new SR();
+      rec.continuous = false;
+      rec.interimResults = false;
+      rec.lang = "en-US";
+      rec.onstart = () => {
+        state.isListening = true;
+        el.micBtn.classList.add("text-red-500");
+      };
+      rec.onend = () => {
+        state.isListening = false;
+        el.micBtn.classList.remove("text-red-500");
+      };
+      rec.onresult = (e) => {
+        const transcript = e.results?.[0]?.[0]?.transcript || "";
+        if (transcript) {
+          el.messageInput.value = (el.messageInput.value ? el.messageInput.value + " " : "") + transcript;
+          autoResizeTextarea();
+          updateSendButtonState();
+        }
+      };
+      return rec;
+    }
+
+    // =========================================================================
+    // 6. ATTACHMENTS & MEDIA MODE
+    // =========================================================================
+    function setMediaMode(mode) {
+      state.mediaMode = state.mediaMode === mode ? null : mode;
+      const active = state.mediaMode;
+      el.mediaOptionsBar.classList.toggle("hidden", !active);
+      el.videoDurationSelect.classList.toggle("hidden", active !== "video");
+      el.videoModelSelect?.classList.toggle("hidden", active !== "video");
+      el.imageModeToggle.classList.toggle("bg-neutral-900", active === "image");
+      el.imageModeToggle.classList.toggle("dark:bg-neutral-100", active === "image");
+      el.imageModeToggle.classList.toggle("text-white", active === "image");
+      el.imageModeToggle.classList.toggle("dark:text-neutral-900", active === "image");
+      el.videoModeToggle.classList.toggle("bg-neutral-900", active === "video");
+      el.videoModeToggle.classList.toggle("dark:bg-neutral-100", active === "video");
+      el.videoModeToggle.classList.toggle("text-white", active === "video");
+      el.videoModeToggle.classList.toggle("dark:text-neutral-900", active === "video");
+      if (active) {
+        el.mediaModeBadge.querySelector("span").textContent = active === "image" ? "Image Mode" : "Video Mode";
+      }
+    }
+
+    function renderAttachmentsPreview() {
+      if (state.pendingAttachments.length === 0) {
+        el.attachmentsPreview.classList.add("hidden");
+        el.attachmentsPreview.innerHTML = "";
+        return;
+      }
+      el.attachmentsPreview.classList.remove("hidden");
+      el.attachmentsPreview.innerHTML = state.pendingAttachments.map((a) => `
+        <div class="relative flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-xs">
+          ${a.kind === "image" && a.previewUrl ? `<img src="${a.previewUrl}" class="w-6 h-6 rounded object-cover" />` : `<i data-lucide="file-text" class="w-3.5 h-3.5"></i>`}
+          <span class="max-w-[140px] truncate">${escapeHtml(a.name)}</span>
+          <button data-remove-att="${a.id}" class="p-0.5 rounded hover:bg-neutral-200 dark:hover:bg-neutral-700"><i data-lucide="x" class="w-3 h-3"></i></button>
+        </div>
+      `).join("");
+      el.attachmentsPreview.querySelectorAll("[data-remove-att]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.pendingAttachments = state.pendingAttachments.filter((a) => a.id !== btn.dataset.removeAtt);
+          renderAttachmentsPreview();
+          updateSendButtonState();
+        });
+      });
+      if (window.lucide) lucide.createIcons();
+    }
+
+    async function processFiles(fileList) {
+      for (const file of Array.from(fileList || [])) {
+        if (file.type.startsWith("image/") || file.type.startsWith("video/") || file.type === "application/pdf") {
+          const dataUrl = await new Promise((res) => {
+            const r = new FileReader();
+            r.onload = () => res(r.result);
+            r.readAsDataURL(file);
+          });
+          const base64 = dataUrl.split(",")[1];
+          state.pendingAttachments.push({
+            id: generateId(),
+            name: file.name,
+            mimeType: file.type,
+            kind: file.type.startsWith("image/") ? "image" : file.type.startsWith("video/") ? "video" : "pdf",
+            base64,
+            previewUrl: file.type.startsWith("image/") ? dataUrl : null,
+          });
+        } else {
+          const text = await file.text();
+          state.pendingAttachments.push({
+            id: generateId(),
+            name: file.name,
+            mimeType: file.type || "text/plain",
+            kind: "text",
+            text: text.slice(0, 40000),
+          });
+        }
+      }
+      renderAttachmentsPreview();
+      updateSendButtonState();
+    }
+
+    // =========================================================================
+    // 7. GEMINI API, SYSTEM INSTRUCTION & SEND MESSAGE
+    // =========================================================================
+    function buildSystemInstruction() {
+      let sys = CORE_IDENTITY_AND_PERSONALITY + "\n\n" + (MODE_INSTRUCTIONS[state.mode] || MODE_INSTRUCTIONS.general);
+      if (workspace.devMode && el.artifactDrawer && !el.artifactDrawer.classList.contains("hidden")) {
+        sys += "\n\n[Coding Agent Mode: " + workspace.devMode + "]\n" + (DEV_MODE_INSTRUCTIONS[workspace.devMode] || "");
+      }
+      if (state.memories.length > 0) {
+        sys += "\n\n[Long-Term Memory about the user]:\n" + state.memories.map((m) => `- ${m.text}`).join("\n");
+      }
+      return sys;
+    }
+
+    function buildGeminiContents(messages) {
+      return (messages || []).map((m) => {
+        const parts = [];
+        for (const a of (m.attachments || [])) {
+          if (a.base64 && (a.kind === "image" || a.kind === "video" || a.kind === "pdf")) {
+            parts.push({ inlineData: { mimeType: a.mimeType, data: a.base64 } });
+          } else if (a.text) {
+            parts.push({ text: `[Attached file: ${a.name}]\n${a.text}` });
+          }
+        }
+        if (m.text) parts.push({ text: m.text });
+        return { role: m.role === "assistant" ? "model" : "user", parts };
+      });
+    }
+
+    async function callGeminiAPI({ contents, systemInstruction, useSearch = false }) {
+      const body = {
+        contents,
+        systemInstruction: systemInstruction ? { parts: [{ text: systemInstruction }] } : undefined,
+      };
+      if (useSearch) body.tools = [{ google_search: {} }];
+      const key = getApiKey();
+      const headers = { "Content-Type": "application/json" };
+      if (key) headers["x-goog-api-key"] = key;
+
+      const res = await fetch(buildModelUrl(API_CONFIG.models.chat, "generateContent"), {
+        method: "POST",
+        headers,
+        body: JSON.stringify(body),
+        signal: state.abortController?.signal,
+      });
+      if (!res.ok) {
+        const errText = await res.text().catch(() => "");
+        throw new Error(`Gemini API returned HTTP ${res.status}${errText ? `: ${errText.slice(0, 200)}` : ""}`);
+      }
+      return res.json();
+    }
+
+    // =========================================================================
+    // 7B. IMAGE GENERATION / EDITING & VIDEO GENERATION (REAL GEMINI / VEO APIS)
+    // =========================================================================
+    function detectMediaIntent(text, attachments) {
+      const t = (text || "").toLowerCase();
+      const hasImage = (attachments || []).some((a) => a.kind === "image");
+      const hasVideo = (attachments || []).some((a) => a.kind === "video");
+
+      if (state.mediaMode === "image") return hasImage ? "image_edit" : "text_to_image";
+      if (state.mediaMode === "video") return hasImage ? "image_to_video" : "text_to_video";
+
+      if (hasVideo && /(remove|edit|replace|change|grade|color|style)/i.test(t)) return "video_edit";
+      if (hasVideo) return "video_understand";
+
+      if (/(generate|create|make|turn this).*video|animate (this|the)|video of/i.test(t)) {
+        return hasImage ? "image_to_video" : "text_to_video";
+      }
+
+      if (hasImage && /(remove|erase|delete|replace|change|edit|modify|improve|restore|brighten|lighten|darken|background|sky|clothing|shirt|jacket|dress|color|style|anime|studio portrait|make it look)/i.test(t)) {
+        return "image_edit";
+      }
+
+      if (/(generate|create|draw|make|design)\s+(an?\s+)?(image|picture|photo|logo|poster|wallpaper|illustration|art|portrait)/i.test(t)) {
+        return "text_to_image";
+      }
+
+      return hasImage ? "image_understand" : "chat";
+    }
+
+    async function callGeminiImageAPI({ prompt, referenceImage = null, isEdit = false, aspectRatio = "1:1", style = "" }) {
+      const parts = [];
+      let finalPrompt = prompt || "Create a high-quality image.";
+
+      if (isEdit && referenceImage?.base64) {
+        finalPrompt =
+          "STRICT IMAGE EDITING INSTRUCTIONS: Edit the provided original image accurately. " +
+          "Preserve the exact composition, camera angle, lighting, unrelated objects, subjects, and background from the original image. " +
+          "Only apply the specific change requested below:\n" +
+          finalPrompt;
+        parts.push({ text: finalPrompt });
+        parts.push({
+          inlineData: {
+            mimeType: referenceImage.mimeType || "image/png",
+            data: referenceImage.base64,
+          },
+        });
+      } else {
+        if (style) finalPrompt = `${finalPrompt}, style: ${style}`;
+        parts.push({ text: finalPrompt });
+      }
+
+      const generationConfig = {
+        responseModalities: ["TEXT", "IMAGE"],
+      };
+      // Only override aspect ratio for fresh text-to-image; keep original ratio during localized edits
+      if (!isEdit && aspectRatio) {
+        generationConfig.imageConfig = { aspectRatio };
+      }
+
+      const key = getApiKey();
+      const headers = { "Content-Type": "application/json" };
+      if (key) headers["x-goog-api-key"] = key;
+
+      const res = await fetch(buildModelUrl(API_CONFIG.models.image, "generateContent"), {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          contents: [{ role: "user", parts }],
+          generationConfig,
+        }),
+        signal: state.abortController?.signal,
+      });
+
+      if (!res.ok) {
+        const errText = await res.text().catch(() => "");
+        throw new Error(`Image API (${API_CONFIG.models.image}) returned HTTP ${res.status}${errText ? `: ${errText.slice(0, 220)}` : ""}`);
+      }
+
+      const json = await res.json();
+      const respParts = json?.candidates?.[0]?.content?.parts || [];
+      const imgPart = respParts.find((p) => p.inlineData?.data);
+      const textPart = respParts.find((p) => p.text);
+
+      if (!imgPart) {
+        throw new Error(textPart?.text || "The image model did not return image data. Try rephrasing your prompt.");
+      }
+
+      return {
+        imageUrl: `data:${imgPart.inlineData.mimeType || "image/png"};base64,${imgPart.inlineData.data}`,
+        mimeType: imgPart.inlineData.mimeType || "image/png",
+        base64: imgPart.inlineData.data,
+        text: textPart?.text || (isEdit ? "Here is your edited image." : "Here is your generated image."),
+      };
+    }
+
+    async function callGeminiVideoAPI({ prompt, referenceImage = null, aspectRatio = "16:9", durationSeconds = 5, style = "", model = null, onProgress = null }) {
+      const selectedModel = model || el.videoModelSelect?.value || API_CONFIG.models.video;
+      const key = getApiKey();
+      const headers = { "Content-Type": "application/json" };
+      if (key) headers["x-goog-api-key"] = key;
+
+      const instance = { prompt: style ? `${prompt}, style: ${style}` : prompt };
+      if (referenceImage?.base64) {
+        instance.image = {
+          bytesBase64Encoded: referenceImage.base64,
+          mimeType: referenceImage.mimeType || "image/png",
+        };
+      }
+
+      if (onProgress) onProgress(`Starting ${selectedModel} video job...`);
+
+      const startRes = await fetch(buildModelUrl(selectedModel, "predictLongRunning"), {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          instances: [instance],
+          parameters: {
+            aspectRatio: aspectRatio === "9:16" ? "9:16" : "16:9",
+            durationSeconds: Number(durationSeconds) || 5,
+          },
+        }),
+        signal: state.abortController?.signal,
+      });
+
+      if (!startRes.ok) {
+        let errDetail = "";
+        try {
+          const errJson = await startRes.json();
+          errDetail = errJson?.error?.message || "";
+        } catch (_) {
+          errDetail = await startRes.text().catch(() => "");
+        }
+
+        if (startRes.status === 401 || startRes.status === 403 || startRes.status === 404) {
+          return {
+            authError: true,
+            message:
+              `Video generation (\`${selectedModel}\`) returned HTTP **${startRes.status}**.\n\n` +
+              `Veo requires a **paid Google AI Studio / Vertex AI project** with billing and Veo access enabled for \`${selectedModel}\`. ` +
+              `Click the **Key** icon in the top-right header to paste a paid API key and click **Test Key** to verify access.\n` +
+              `You can also switch between **Veo 3 (Preview)** and **Veo 2** in the Video Mode bar.` +
+              (errDetail ? `\n\n> API details: ${errDetail.slice(0, 260)}` : ""),
+          };
+        }
+
+        throw new Error(`Video API (${selectedModel}) returned HTTP ${startRes.status}${errDetail ? `: ${errDetail.slice(0, 240)}` : ""}`);
+      }
+
+      const op = await startRes.json();
+      const opName = op?.name;
+      if (!opName) {
+        throw new Error("Video generation did not return a valid operation ID.");
+      }
+
+      // Poll long-running operation up to ~3 minutes
+      const pollUrl = `${API_CONFIG.baseUrl}/${opName}`;
+      for (let i = 0; i < 36; i++) {
+        if (onProgress) onProgress(`Generating video with ${selectedModel}... (${(i + 1) * 5}s elapsed)`);
+        await new Promise((r) => setTimeout(r, 5000));
+        if (state.abortController?.signal?.aborted) {
+          throw new DOMException("Aborted", "AbortError");
+        }
+        const pollRes = await fetch(pollUrl, { headers, signal: state.abortController?.signal });
+        if (!pollRes.ok) {
+          throw new Error(`Video status check failed with HTTP ${pollRes.status}`);
+        }
+        const pollData = await pollRes.json();
+        if (pollData.done) {
+          if (pollData.error) {
+            throw new Error(pollData.error.message || "Video generation operation failed.");
+          }
+          const samples = pollData?.response?.generateVideoResponse?.generatedSamples || [];
+          const videoUri = samples[0]?.video?.uri;
+          if (!videoUri) {
+            throw new Error("Video generation completed, but no video URI was returned.");
+          }
+          return {
+            videoUrl: key ? `${videoUri}${videoUri.includes("?") ? "&" : "?"}key=${encodeURIComponent(key)}` : videoUri,
+            text: `Your video (${selectedModel}) is ready.`,
+          };
+        }
+      }
+
+      throw new Error("Video generation timed out after 3 minutes.");
+    }
+
+    async function maybeExtractMemory(userText) {
+      if (!state.autoMemoryEnabled || !userText || userText.length < 12) return;
+      try {
+        const res = await callGeminiAPI({
+          contents: [{ role: "user", parts: [{ text: `Extract 0 or 1 short, durable personal fact/preference/project from this message as plain text. If none, reply exactly NONE.\n\nMessage: "${userText}"` }] }],
+          systemInstruction: "You extract concise long-term memories. Output only the short fact or NONE.",
+        });
+        const fact = res?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "";
+        if (fact && fact.toUpperCase() !== "NONE" && fact.length < 140) {
+          await addMemory(fact);
+        }
+      } catch (_) {}
+    }
+
+    function autoSyncFilesFromAI(aiText) {
+      if (!aiText) return 0;
+      const regex = /```([a-zA-Z0-9_+-]+)(?:[:\s]+([\w./-]+\.[a-zA-Z0-9]+))?\r?\n([\s\S]*?)```/g;
+      let match;
+      let count = 0;
+      let hasWebFile = false;
+      while ((match = regex.exec(aiText)) !== null) {
+        const lang = (match[1] || "").toLowerCase();
+        let fileName = match[2];
+        const content = match[3] || "";
+        if (!fileName) {
+          if (lang === "html") fileName = "index.html";
+          else if (lang === "css") fileName = "styles.css";
+          else if (lang === "js" || lang === "javascript") fileName = "app.js";
+          else continue;
+        }
+        workspace.files[fileName] = content;
+        if (/\.(html|css|js)$/i.test(fileName)) hasWebFile = true;
+        count++;
+      }
+      if (count > 0) {
+        const first = workspace.files["index.html"] ? "index.html" : Object.keys(workspace.files)[0];
+        workspace.activeFile = first;
+        if (el.artifactEditor) el.artifactEditor.value = workspace.files[first] || "";
+        if (el.wsActiveFileLabel) el.wsActiveFileLabel.textContent = first;
+        el.artifactDrawer?.classList.remove("hidden");
+        el.artifactDrawer?.classList.add("flex");
+        renderWorkspaceFiles();
+        runArtifactTests();
+        if (hasWebFile) runArtifactSandbox();
+        logWorkspace(`Auto-synced ${count} file(s) from AI response into live workspace.`, "pass");
+      }
+      return count;
+    }
+
+    function handleWorkspaceCommand(rawCmd) {
+      const cmd = (rawCmd || "").trim();
+      if (!cmd) return;
+      logWorkspace(`$ ${cmd}`);
+      const [bin, ...args] = cmd.split(/\s+/);
+      if (bin === "help") {
+        logWorkspace("Commands: ls | cat <file> | rm <file> | run | test | stop | restart | export | clear | <js expression>");
+      } else if (bin === "ls") {
+        logWorkspace(Object.keys(workspace.files).sort().join("  "));
+      } else if (bin === "cat") {
+        const target = args[0];
+        if (target && workspace.files[target] !== undefined) logWorkspace(workspace.files[target].slice(0, 1200));
+        else logWorkspace(`File not found: ${target}`, "error");
+      } else if (bin === "rm") {
+        const target = args[0];
+        if (target && workspace.files[target] !== undefined && Object.keys(workspace.files).length > 1) {
+          delete workspace.files[target];
+          if (workspace.activeFile === target) workspace.activeFile = Object.keys(workspace.files)[0];
+          el.artifactEditor.value = workspace.files[workspace.activeFile] || "";
+          el.wsActiveFileLabel.textContent = workspace.activeFile;
+          renderWorkspaceFiles();
+          logWorkspace(`Deleted ${target}`, "pass");
+        } else logWorkspace(`Cannot delete: ${target}`, "error");
+      } else if (bin === "run" || bin === "restart") {
+        runArtifactSandbox();
+      } else if (bin === "stop") {
+        el.artifactIframe.srcdoc = "<html><body style='font-family:system-ui;padding:24px;color:#737373;'>Preview stopped.</body></html>";
+        logWorkspace("Preview stopped.", "warn");
+      } else if (bin === "test") {
+        runArtifactTests();
+      } else if (bin === "export") {
+        exportWorkspaceZip();
+      } else if (bin === "clear") {
+        el.artifactConsole.textContent = "";
+      } else {
+        try {
+          const result = new Function(`return (${cmd})`)();
+          logWorkspace(String(result), "pass");
+        } catch (err) {
+          logWorkspace(`${err.message} (type 'help' for workspace commands)`, "error");
+        }
+      }
+    }
+
+    // =========================================================================
+    // 8. UI RENDERING
+    // =========================================================================
+    function updateSendButtonState() {
+      const hasContent = (el.messageInput?.value || "").trim().length > 0 || state.pendingAttachments.length > 0;
+      if (el.sendBtn) el.sendBtn.disabled = state.isGenerating || !hasContent;
+      el.sendBtn?.classList.toggle("hidden", state.isGenerating);
+      el.stopBtn?.classList.toggle("hidden", !state.isGenerating);
+    }
+
+    function autoResizeTextarea() {
+      if (!el.messageInput) return;
+      el.messageInput.style.height = "auto";
+      el.messageInput.style.height = Math.min(el.messageInput.scrollHeight, 176) + "px";
+    }
+
+    function renderMemoryList() {
+      if (el.memoryCountBadge) el.memoryCountBadge.textContent = String(state.memories.length);
+      if (!el.memoryList) return;
+      if (state.memories.length === 0) {
+        el.memoryList.innerHTML = `<p class="text-xs text-neutral-500 text-center py-6">No saved memories yet.</p>`;
+        return;
+      }
+      el.memoryList.innerHTML = state.memories.map((m) => `
+        <div class="flex items-start justify-between gap-2 p-2.5 rounded-xl bg-neutral-100 dark:bg-neutral-800/70 text-xs">
+          <span class="leading-relaxed">${escapeHtml(m.text)}</span>
+          <button data-del-mem="${escapeHtml(m.id)}" title="Delete memory" class="p-1 text-neutral-400 hover:text-red-500 shrink-0">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+      `).join("");
+      el.memoryList.querySelectorAll("[data-del-mem]").forEach((btn) => {
+        btn.addEventListener("click", () => deleteMemory(btn.dataset.delMem));
+      });
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderSidebar() {
+      if (!el.conversationsList) return;
+      const q = (state.searchQuery || "").toLowerCase();
+      const filtered = state.conversations
+        .filter((c) => !q || (c.title || "").toLowerCase().includes(q))
+        .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+
+      if (filtered.length === 0) {
+        el.conversationsList.innerHTML = `<p class="text-[11px] text-neutral-400 text-center py-6">No conversations yet.</p>`;
+        return;
+      }
+
+      el.conversationsList.innerHTML = filtered.map((c) => {
+        const active = c.id === state.activeChatId;
+        return `
+          <div data-chat-id="${escapeHtml(c.id)}" class="group flex items-center justify-between gap-1 px-2.5 py-2 rounded-xl text-xs cursor-pointer transition ${
+            active ? "bg-neutral-200/80 dark:bg-neutral-800 text-neutral-900 dark:text-white font-medium" : "text-neutral-600 dark:text-neutral-400 hover:bg-neutral-200/50 dark:hover:bg-neutral-800/50"
+          }">
+            <span class="truncate flex-1">${escapeHtml(c.title || "New Chat")}</span>
+            <div class="hidden group-hover:flex items-center gap-0.5 shrink-0">
+              <button data-rename-chat="${escapeHtml(c.id)}" title="Rename" class="p-1 rounded hover:bg-neutral-300 dark:hover:bg-neutral-700"><i data-lucide="pencil" class="w-3 h-3"></i></button>
+              <button data-del-chat="${escapeHtml(c.id)}" title="Delete" class="p-1 rounded hover:bg-red-100 dark:hover:bg-red-900/40 hover:text-red-600"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      el.conversationsList.querySelectorAll("[data-chat-id]").forEach((row) => {
+        row.addEventListener("click", (e) => {
+          if (e.target.closest("[data-rename-chat]") || e.target.closest("[data-del-chat]")) return;
+          state.activeChatId = row.dataset.chatId;
+          renderSidebar();
+          renderActiveChat();
+          el.sidebar.classList.add("-translate-x-full");
+          el.sidebarBackdrop.classList.add("hidden");
+        });
+      });
+
+      el.conversationsList.querySelectorAll("[data-rename-chat]").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const chat = state.conversations.find((c) => c.id === btn.dataset.renameChat);
+          if (!chat) return;
+          state.renamingChatId = chat.id;
+          el.renameInput.value = chat.title || "";
+          el.renameModal.classList.remove("hidden");
+          el.renameModal.classList.add("flex");
+          el.renameInput.focus();
+        });
+      });
+
+      el.conversationsList.querySelectorAll("[data-del-chat]").forEach((btn) => {
+        btn.addEventListener("click", async (e) => {
+          e.stopPropagation();
+          const id = btn.dataset.delChat;
+          state.conversations = state.conversations.filter((c) => c.id !== id);
+          if (state.activeChatId === id) state.activeChatId = state.conversations[0]?.id || null;
+          await deleteConversationFromCloud(id);
+          renderSidebar();
+          renderActiveChat();
+        });
+      });
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderActiveChat() {
+      const chat = getActiveChat();
+      if (el.exportChatBtn) el.exportChatBtn.disabled = !chat || !(chat.messages || []).length;
+
+      if (!chat || !(chat.messages || []).length) {
+        if (el.emptyState) {
+          el.messagesContainer.innerHTML = "";
+          el.messagesContainer.appendChild(el.emptyState);
+          el.emptyState.classList.remove("hidden");
+        }
+        return;
+      }
+
+      const html = chat.messages.map((m) => {
+        const isUser = m.role === "user";
+        const attHtml = (m.attachments || []).map((a) => {
+          if (a.kind === "image" && (a.previewUrl || a.base64)) {
+            const src = a.previewUrl || `data:${a.mimeType};base64,${a.base64}`;
+            return `<img src="${src}" alt="${escapeHtml(a.name)}" class="max-w-xs max-h-60 rounded-xl border border-neutral-200 dark:border-neutral-700 mt-2" />`;
+          }
+          return `<span class="inline-flex items-center gap-1 px-2 py-1 mt-1 mr-1 rounded-lg bg-neutral-200/70 dark:bg-neutral-800 text-[11px]"><i data-lucide="file-text" class="w-3 h-3"></i>${escapeHtml(a.name)}</span>`;
+        }).join("");
+
+        const genImgHtml = m.generatedImage ? `
+          <div class="mt-3 space-y-2">
+            <img src="${m.generatedImage.url}" alt="Generated image" class="max-w-full sm:max-w-md rounded-2xl border border-neutral-200 dark:border-neutral-700 shadow-sm" />
+            <div class="flex items-center gap-2 text-[11px]">
+              <a href="${m.generatedImage.url}" download="ai-image.png" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-neutral-200 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-800"><i data-lucide="download" class="w-3 h-3"></i>Download</a>
+              <button data-edit-img-id="${escapeHtml(m.id)}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-neutral-200 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-800"><i data-lucide="wand-2" class="w-3 h-3"></i>Edit</button>
+            </div>
+          </div>
+        ` : "";
+
+        const genVideoHtml = m.generatedVideo ? `
+          <div class="mt-3 space-y-2">
+            <video src="${m.generatedVideo.url}" controls playsinline class="max-w-full sm:max-w-lg rounded-2xl border border-neutral-200 dark:border-neutral-700 bg-black"></video>
+            <div>
+              <a href="${m.generatedVideo.url}" download="ai-video.mp4" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-neutral-200 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-800 text-[11px]"><i data-lucide="download" class="w-3 h-3"></i>Download Video</a>
+            </div>
+          </div>
+        ` : "";
+
+        const sourcesHtml = (m.sources || []).length > 0 ? `
+          <div class="mt-3 pt-2.5 border-t border-neutral-200/70 dark:border-neutral-800/70 flex flex-wrap gap-1.5">
+            ${m.sources.map((s, i) => `<a href="${escapeHtml(s.uri)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-neutral-100 dark:bg-neutral-800 text-[11px] hover:underline">[${i + 1}] ${escapeHtml(s.title || s.uri)}</a>`).join("")}
+          </div>
+        ` : "";
+
+        if (isUser) {
+          return `
+            <div class="flex justify-end">
+              <div class="max-w-[85%] rounded-2xl px-4 py-2.5 bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-900 text-sm whitespace-pre-wrap">
+                ${escapeHtml(m.text || "")}
+                ${attHtml}
+              </div>
+            </div>
+          `;
+        }
+
+        return `
+          <div class="flex gap-3 items-start group">
+            <div class="w-7 h-7 rounded-lg bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-900 flex items-center justify-center shrink-0 mt-0.5">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="assistant-prose">${renderMarkdown(m.text || "")}</div>
+              ${genImgHtml}
+              ${genVideoHtml}
+              ${sourcesHtml}
+              <div class="mt-2 flex items-center gap-1.5 opacity-80 group-hover:opacity-100 text-[11px] text-neutral-500">
+                <button data-copy-msg="${escapeHtml(m.id)}" title="Copy" class="p-1 rounded hover:bg-neutral-100 dark:hover:bg-neutral-800"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>
+                <button data-speak-msg="${escapeHtml(m.id)}" title="Read aloud" class="p-1 rounded hover:bg-neutral-100 dark:hover:bg-neutral-800"><i data-lucide="volume-2" class="w-3.5 h-3.5"></i></button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      const typingHtml = state.isGenerating ? `
+        <div class="flex gap-3 items-center text-neutral-500 text-xs">
+          <div class="w-7 h-7 rounded-lg bg-neutral-200 dark:bg-neutral-800 flex items-center justify-center"><i data-lucide="sparkles" class="w-3.5 h-3.5"></i></div>
+          <div class="flex gap-1"><span class="typing-dot w-2 h-2 rounded-full bg-neutral-400"></span><span class="typing-dot w-2 h-2 rounded-full bg-neutral-400"></span><span class="typing-dot w-2 h-2 rounded-full bg-neutral-400"></span></div>
+        </div>
+      ` : "";
+
+      el.messagesContainer.innerHTML = html + typingHtml;
+      enhanceCodeBlocks(el.messagesContainer);
+
+      el.messagesContainer.querySelectorAll("[data-copy-msg]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const msg = chat.messages.find((x) => x.id === btn.dataset.copyMsg);
+          if (msg) copyTextToClipboard(msg.text || "");
+        });
+      });
+      el.messagesContainer.querySelectorAll("[data-speak-msg]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const msg = chat.messages.find((x) => x.id === btn.dataset.speakMsg);
+          if (msg) speakMessage(msg.id, msg.text || "");
+        });
+      });
+      el.messagesContainer.querySelectorAll("[data-edit-img-id]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const msg = chat.messages.find((x) => x.id === btn.dataset.editImgId);
+          if (!msg?.generatedImage?.base64) return;
+          state.pendingAttachments.push({
+            id: generateId(),
+            name: "edit-image.png",
+            mimeType: msg.generatedImage.mimeType || "image/png",
+            kind: "image",
+            base64: msg.generatedImage.base64,
+            previewUrl: msg.generatedImage.url,
+          });
+          setMediaMode("image");
+          renderAttachmentsPreview();
+          el.messageInput.focus();
+        });
+      });
+
+      if (window.lucide) lucide.createIcons();
+      el.chatScrollContainer.scrollTop = el.chatScrollContainer.scrollHeight;
+    }
+
+    async function sendMessage(overrideText = null, overrideSearch = false) {
+      if (state.isGenerating) return;
+      hideError();
+
+      const text = (overrideText !== null ? overrideText : el.messageInput.value).trim();
+      const attachments = [...state.pendingAttachments];
+      if (!text && attachments.length === 0) return;
+
+      let chat = getActiveChat();
+      if (!chat) {
+        chat = {
+          id: generateId(),
+          title: text ? text.slice(0, 42) : (attachments[0]?.name || "New Chat"),
+          messages: [],
+          updatedAt: Date.now(),
+        };
+        state.conversations.unshift(chat);
+        state.activeChatId = chat.id;
+      }
+
+      const userMsg = {
+        id: generateId(),
+        role: "user",
+        text,
+        attachments,
+        timestamp: Date.now(),
+      };
+      chat.messages.push(userMsg);
+      chat.updatedAt = Date.now();
+
+      if (overrideText === null) el.messageInput.value = "";
+      state.pendingAttachments = [];
+      renderAttachmentsPreview();
+      autoResizeTextarea();
+
+      state.isGenerating = true;
+      state.abortController = new AbortController();
+      updateSendButtonState();
+      renderSidebar();
+      renderActiveChat();
+
+      const intent = detectMediaIntent(text, attachments);
+      const refImage = attachments.find((a) => a.kind === "image") || null;
+
+      try {
+        if (intent === "text_to_image" || intent === "image_edit") {
+          const result = await callGeminiImageAPI({
+            prompt: text,
+            referenceImage: refImage,
+            isEdit: intent === "image_edit",
+            aspectRatio: el.mediaAspectSelect.value,
+            style: el.mediaStyleSelect.value,
+          });
+          chat.messages.push({
+            id: generateId(),
+            role: "assistant",
+            text: result.text,
+            generatedImage: { url: result.imageUrl, mimeType: result.mimeType, base64: result.base64 },
+            timestamp: Date.now(),
+          });
+        } else if (intent === "text_to_video" || intent === "image_to_video") {
+          const statusMsg = {
+            id: generateId(),
+            role: "assistant",
+            text: "Starting video generation job...",
+            timestamp: Date.now(),
+          };
+          chat.messages.push(statusMsg);
+          renderActiveChat();
+
+          const result = await callGeminiVideoAPI({
+            prompt: text,
+            referenceImage: refImage,
+            aspectRatio: el.mediaAspectSelect.value,
+            durationSeconds: el.videoDurationSelect.value,
+            style: el.mediaStyleSelect.value,
+            model: el.videoModelSelect?.value,
+            onProgress: (p) => {
+              statusMsg.text = p;
+              renderActiveChat();
+            },
+          });
+          if (result.authError) {
+            statusMsg.text = result.message;
+          } else {
+            statusMsg.text = result.text;
+            statusMsg.generatedVideo = { url: result.videoUrl };
+          }
+        } else if (intent === "video_edit") {
+          chat.messages.push({
+            id: generateId(),
+            role: "assistant",
+            text: "Direct masked **video-to-video editing** is not supported by the Gemini or Veo APIs in this client-side app. You can upload a video to **summarize/analyze** it, or generate a new video from text/image if Veo billing is enabled.",
+            timestamp: Date.now(),
+          });
+        } else {
+          const useSearch = overrideSearch || state.webSearchEnabled;
+          const json = await callGeminiAPI({
+            contents: buildGeminiContents(chat.messages),
+            systemInstruction: buildSystemInstruction(),
+            useSearch,
+          });
+          const candidate = json?.candidates?.[0];
+          const aiText = candidate?.content?.parts?.map((p) => p.text || "").join("") || "No response returned.";
+          const sources = (candidate?.groundingMetadata?.groundingAttributions || [])
+            .map((a) => ({ uri: a.web?.uri, title: a.web?.title }))
+            .filter((s) => s.uri);
+
+          const aiMsg = { id: generateId(), role: "assistant", text: aiText, sources, timestamp: Date.now() };
+          chat.messages.push(aiMsg);
+          autoSyncFilesFromAI(aiText);
+          maybeExtractMemory(text);
+          if (state.autoSpeakEnabled) speakMessage(aiMsg.id, aiText);
+        }
+        chat.updatedAt = Date.now();
+        await persistConversation(chat);
+      } catch (err) {
+        if (err.name === "AbortError") {
+          showError("Generation stopped.");
+        } else {
+          showError(err.message || "Something went wrong.");
+          chat.messages.push({
+            id: generateId(),
+            role: "assistant",
+            text: `**Error:** ${err.message || "Request failed."}`,
+            timestamp: Date.now(),
+          });
+          await persistConversation(chat);
+        }
+      } finally {
+        state.isGenerating = false;
+        state.abortController = null;
+        updateSendButtonState();
+        renderActiveChat();
+      }
+    }
+
+    // =========================================================================
+    // 9. LIVE VOICE CONVERSATION (FALLBACK-SAFE FOR CANVAS SANDBOX)
+    // =========================================================================
+    const liveVoice = { active: false, muted: false, recognition: null };
+
+    function setLiveState(label, dotClass = "bg-emerald-400") {
+      if (el.liveStateLabel) el.liveStateLabel.textContent = label;
+      if (el.liveStatusText) el.liveStatusText.textContent = label;
+      if (el.liveStatusDot) el.liveStatusDot.className = `w-2.5 h-2.5 rounded-full ${dotClass}`;
+    }
+
+    function appendLiveTranscript(role, text) {
+      if (!el.liveTranscriptBox || !text) return;
+      const p = document.createElement("p");
+      p.innerHTML = `<strong class="${role === "user" ? "text-white" : "text-emerald-300"}">${role === "user" ? "You" : "AI"}:</strong> ${escapeHtml(text)}`;
+      el.liveTranscriptBox.appendChild(p);
+      el.liveTranscriptBox.scrollTop = el.liveTranscriptBox.scrollHeight;
+    }
+
+    function stopLiveVoice() {
+      liveVoice.active = false;
+      try { liveVoice.recognition?.stop(); } catch (_) {}
+      stopSpeaking();
+      el.liveVoiceModal.classList.add("hidden");
+      el.liveVoiceModal.classList.remove("flex");
+    }
+
+    function startLiveVoice() {
+      el.liveVoiceModal.classList.remove("hidden");
+      el.liveVoiceModal.classList.add("flex");
+      el.liveErrorBox.classList.add("hidden");
+      el.liveTranscriptBox.innerHTML = `<p class="text-neutral-400 text-center">Continuous voice mode active. Speak naturally.</p>`;
+      liveVoice.active = true;
+      liveVoice.muted = false;
+
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        el.liveErrorBox.textContent = "Speech recognition is not supported in this browser. Try Chrome, Edge, or Safari.";
+        el.liveErrorBox.classList.remove("hidden");
+        setLiveState("Unavailable", "bg-red-500");
+        return;
+      }
+
+      const rec = new SR();
+      rec.continuous = true;
+      rec.interimResults = false;
+      rec.lang = "en-US";
+      liveVoice.recognition = rec;
+
+      rec.onstart = () => setLiveState("Listening...", "bg-emerald-400");
+      rec.onresult = async (e) => {
+        if (!liveVoice.active || liveVoice.muted) return;
+        const transcript = e.results?.[e.results.length - 1]?.[0]?.transcript?.trim();
+        if (!transcript) return;
+        stopSpeaking(); // barge-in
+        appendLiveTranscript("user", transcript);
+        setLiveState("Thinking...", "bg-amber-400 animate-pulse");
+        try {
+          const json = await callGeminiAPI({
+            contents: [{ role: "user", parts: [{ text: transcript }] }],
+            systemInstruction: buildSystemInstruction() + "\nKeep spoken replies concise and conversational.",
+          });
+          const reply = json?.candidates?.[0]?.content?.parts?.[0]?.text || "I didn't catch that.";
+          appendLiveTranscript("assistant", reply);
+          setLiveState("Speaking...", "bg-sky-400");
+          speakMessage("live", reply);
+        } catch (err) {
+          el.liveErrorBox.textContent = err.message || "Voice request failed.";
+          el.liveErrorBox.classList.remove("hidden");
+          setLiveState("Error", "bg-red-500");
+        }
+      };
+      rec.onerror = (e) => {
+        if (e.error === "not-allowed") {
+          el.liveErrorBox.textContent = "Microphone permission was denied.";
+          el.liveErrorBox.classList.remove("hidden");
+        }
+      };
+      rec.onend = () => {
+        if (liveVoice.active && !liveVoice.muted) {
+          try { rec.start(); } catch (_) {}
+        }
+      };
+      try { rec.start(); } catch (_) {}
+    }
+
+    // =========================================================================
+    // 10. EVENT LISTENERS & BOOTSTRAP
+    // =========================================================================
+    el.newChatBtn?.addEventListener("click", () => {
+      state.activeChatId = null;
+      renderSidebar();
+      renderActiveChat();
+      el.messageInput.focus();
+    });
+    el.toggleSidebarBtn?.addEventListener("click", () => {
+      el.sidebar.classList.toggle("-translate-x-full");
+      el.sidebarBackdrop.classList.toggle("hidden");
+    });
+    el.closeSidebarBtn?.addEventListener("click", () => {
+      el.sidebar.classList.add("-translate-x-full");
+      el.sidebarBackdrop.classList.add("hidden");
+    });
+    el.sidebarBackdrop?.addEventListener("click", () => {
+      el.sidebar.classList.add("-translate-x-full");
+      el.sidebarBackdrop.classList.add("hidden");
+    });
+    el.chatSearchInput?.addEventListener("input", (e) => {
+      state.searchQuery = e.target.value;
+      renderSidebar();
+    });
+    el.themeToggleBtn?.addEventListener("click", () => {
+      applyTheme(!document.documentElement.classList.contains("dark"));
+    });
+    el.dismissErrorBtn?.addEventListener("click", hideError);
+
+    document.querySelectorAll(".mode-pill").forEach((pill) => {
+      pill.addEventListener("click", () => {
+        state.mode = pill.dataset.mode;
+        document.querySelectorAll(".mode-pill").forEach((p) => {
+          const active = p.dataset.mode === state.mode;
+          p.className = active
+            ? "mode-pill px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium transition bg-white dark:bg-neutral-700 text-neutral-900 dark:text-white shadow-sm"
+            : "mode-pill px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium transition text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white";
+        });
+      });
+    });
+
+    document.querySelectorAll(".starter-btn").forEach((btn) => {
+      btn.addEventListener("click", () => sendMessage(btn.dataset.prompt, btn.dataset.search === "true"));
+    });
+
+    el.messageInput?.addEventListener("input", () => {
+      autoResizeTextarea();
+      updateSendButtonState();
+    });
+    el.messageInput?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+    el.sendBtn?.addEventListener("click", () => sendMessage());
+    el.stopBtn?.addEventListener("click", () => state.abortController?.abort());
+
+    el.attachBtn?.addEventListener("click", () => el.fileInput.click());
+    el.fileInput?.addEventListener("change", (e) => {
+      processFiles(e.target.files);
+      e.target.value = "";
+    });
+    el.dropZone?.addEventListener("dragover", (e) => e.preventDefault());
+    el.dropZone?.addEventListener("drop", (e) => {
+      e.preventDefault();
+      if (e.dataTransfer?.files?.length) processFiles(e.dataTransfer.files);
+    });
+
+    el.webSearchToggle?.addEventListener("click", () => {
+      state.webSearchEnabled = !state.webSearchEnabled;
+      el.webSearchToggle.classList.toggle("bg-neutral-900", state.webSearchEnabled);
+      el.webSearchToggle.classList.toggle("dark:bg-neutral-100", state.webSearchEnabled);
+      el.webSearchToggle.classList.toggle("text-white", state.webSearchEnabled);
+      el.webSearchToggle.classList.toggle("dark:text-neutral-900", state.webSearchEnabled);
+    });
+    el.autoMemoryToggle?.addEventListener("click", () => {
+      state.autoMemoryEnabled = !state.autoMemoryEnabled;
+      el.autoMemoryToggle.classList.toggle("bg-neutral-900", state.autoMemoryEnabled);
+      el.autoMemoryToggle.classList.toggle("dark:bg-neutral-100", state.autoMemoryEnabled);
+      el.autoMemoryToggle.classList.toggle("text-white", state.autoMemoryEnabled);
+      el.autoMemoryToggle.classList.toggle("dark:text-neutral-900", state.autoMemoryEnabled);
+    });
+    el.autoSpeakToggle?.addEventListener("click", () => {
+      state.autoSpeakEnabled = !state.autoSpeakEnabled;
+      el.autoSpeakToggle.classList.toggle("bg-neutral-900", state.autoSpeakEnabled);
+      el.autoSpeakToggle.classList.toggle("text-white", state.autoSpeakEnabled);
+    });
+    el.imageModeToggle?.addEventListener("click", () => setMediaMode("image"));
+    el.videoModeToggle?.addEventListener("click", () => setMediaMode("video"));
+    el.mediaModeClear?.addEventListener("click", () => setMediaMode(state.mediaMode));
+
+    el.micBtn?.addEventListener("click", () => {
+      if (!state.recognition) state.recognition = initSpeechRecognition();
+      if (!state.recognition) { showError("Voice dictation is not supported in this browser."); return; }
+      if (state.isListening) state.recognition.stop();
+      else state.recognition.start();
+    });
+
+    el.headerLiveVoiceBtn?.addEventListener("click", startLiveVoice);
+    el.liveVoiceBtn?.addEventListener("click", startLiveVoice);
+    el.liveEndBtn?.addEventListener("click", stopLiveVoice);
+    el.liveMuteBtn?.addEventListener("click", () => {
+      liveVoice.muted = !liveVoice.muted;
+      setLiveState(liveVoice.muted ? "Muted" : "Listening...", liveVoice.muted ? "bg-neutral-500" : "bg-emerald-400");
+    });
+    el.liveTranscriptToggle?.addEventListener("click", () => {
+      el.liveTranscriptBox.classList.toggle("hidden");
+    });
+
+    // Memory & Rename & API Key Modals
+    el.openMemoryBtn?.addEventListener("click", () => {
+      renderMemoryList();
+      el.memoryModal.classList.remove("hidden");
+      el.memoryModal.classList.add("flex");
+    });
+    el.closeMemoryModal?.addEventListener("click", () => {
+      el.memoryModal.classList.add("hidden");
+      el.memoryModal.classList.remove("flex");
+    });
+    el.addMemoryBtn?.addEventListener("click", async () => {
+      await addMemory(el.newMemoryInput.value);
+      el.newMemoryInput.value = "";
+    });
+    el.cancelRenameBtn?.addEventListener("click", () => {
+      el.renameModal.classList.add("hidden");
+      el.renameModal.classList.remove("flex");
+    });
+    el.confirmRenameBtn?.addEventListener("click", async () => {
+      const chat = state.conversations.find((c) => c.id === state.renamingChatId);
+      if (chat && el.renameInput.value.trim()) {
+        chat.title = el.renameInput.value.trim();
+        await persistConversation(chat);
+        renderSidebar();
+      }
+      el.renameModal.classList.add("hidden");
+      el.renameModal.classList.remove("flex");
+    });
+    el.openKeyBtn?.addEventListener("click", openApiKeyModal);
+    el.testKeyBtn?.addEventListener("click", async () => {
+      const candidateKey = (el.apiKeyInput.value || "").trim() || getApiKey();
+      el.apiKeyStatus.classList.remove("hidden");
+      if (!candidateKey) {
+        el.apiKeyStatus.textContent = "Paste a Gemini API key first to test access.";
+        return;
+      }
+      el.apiKeyStatus.textContent = "Checking API key and available Veo models...";
+      try {
+        const res = await fetch(`${API_CONFIG.baseUrl}/models?key=${encodeURIComponent(candidateKey)}`);
+        if (!res.ok) {
+          el.apiKeyStatus.textContent = `Key check failed (HTTP ${res.status}). Verify your key in Google AI Studio.`;
+          return;
+        }
+        const data = await res.json();
+        const veoModels = (data.models || []).map((m) => m.name).filter((n) => n.toLowerCase().includes("veo"));
+        el.apiKeyStatus.textContent = veoModels.length
+          ? `Key valid. Veo models available: ${veoModels.map((n) => n.replace("models/", "")).join(", ")}`
+          : "Key is valid for Gemini chat/images, but no Veo models are listed for this key (billing/Veo access required).";
+      } catch (err) {
+        el.apiKeyStatus.textContent = `Network error: ${err.message}`;
+      }
+    });
+    el.cancelKeyBtn?.addEventListener("click", closeApiKeyModal);
+    el.saveKeyBtn?.addEventListener("click", () => {
+      const val = (el.apiKeyInput.value || "").trim();
+      try {
+        if (val) localStorage.setItem("gemini_api_key", val);
+        else localStorage.removeItem("gemini_api_key");
+      } catch (_) {}
+      closeApiKeyModal();
+    });
+
+    el.exportChatBtn?.addEventListener("click", () => {
+      const chat = getActiveChat();
+      if (!chat) return;
+      const md = `# ${chat.title || "Conversation"}\n\n` + chat.messages.map((m) => `### ${m.role === "user" ? "You" : "Assistant"}\n\n${m.text || ""}`).join("\n\n---\n\n");
+      const blob = new Blob([md], { type: "text/markdown" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${(chat.title || "chat").replace(/[^a-z0-9-_]+/gi, "_")}.md`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    // Dev Workspace IDE Controls
+    el.toggleArtifactBtn?.addEventListener("click", () => {
+      const hidden = el.artifactDrawer.classList.contains("hidden");
+      el.artifactDrawer.classList.toggle("hidden", !hidden);
+      el.artifactDrawer.classList.toggle("flex", hidden);
+      if (hidden) {
+        el.artifactEditor.value = workspace.files[workspace.activeFile] || "";
+        el.wsActiveFileLabel.textContent = workspace.activeFile;
+        renderWorkspaceFiles();
+        runArtifactSandbox();
+      }
+    });
+    el.artifactClose?.addEventListener("click", () => {
+      el.artifactDrawer.classList.add("hidden");
+      el.artifactDrawer.classList.remove("flex");
+    });
+    el.devModeSelect?.addEventListener("change", (e) => {
+      workspace.devMode = e.target.value;
+    });
+    el.artifactRunJs?.addEventListener("click", () => runArtifactSandbox());
+    el.artifactStopBtn?.addEventListener("click", () => {
+      el.artifactIframe.srcdoc = "<html><body style='font-family:system-ui;padding:24px;color:#737373;'>Preview stopped. Click Run or Restart to launch again.</body></html>";
+      logWorkspace("Preview stopped.", "warn");
+    });
+    el.artifactRestartBtn?.addEventListener("click", () => {
+      logWorkspace("Restarting preview...");
+      runArtifactSandbox();
+    });
+    el.artifactRunTests?.addEventListener("click", () => runArtifactTests());
+    el.artifactExportZip?.addEventListener("click", () => exportWorkspaceZip());
+    el.artifactCopy?.addEventListener("click", () => copyTextToClipboard(el.artifactEditor.value));
+    el.artifactClearConsole?.addEventListener("click", () => { el.artifactConsole.textContent = ""; });
+    el.wsTerminalInput?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        handleWorkspaceCommand(e.target.value);
+        e.target.value = "";
+      }
+    });
+    el.wsNewFileBtn?.addEventListener("click", () => {
+      const name = `file_${Object.keys(workspace.files).length + 1}.js`;
+      workspace.files[name] = "// New file\n";
+      workspace.activeFile = name;
+      el.artifactEditor.value = workspace.files[name];
+      el.wsActiveFileLabel.textContent = name;
+      renderWorkspaceFiles();
+    });
+    el.wsUploadBtn?.addEventListener("click", () => el.wsUploadInput.click());
+    el.wsUploadInput?.addEventListener("change", async (e) => {
+      for (const file of Array.from(e.target.files || [])) {
+        if (file.name.endsWith(".zip") && window.JSZip) {
+          const zip = await JSZip.loadAsync(file);
+          for (const [entryName, entry] of Object.entries(zip.files)) {
+            if (!entry.dir) workspace.files[entryName] = await entry.async("string");
+          }
+          logWorkspace(`Extracted ZIP: ${file.name}`, "pass");
+        } else {
+          workspace.files[file.name] = await file.text();
+        }
+      }
+      renderWorkspaceFiles();
+      e.target.value = "";
+    });
+    el.wsFixErrorsBtn?.addEventListener("click", () => {
+      const errs = workspace.lastErrors.length ? workspace.lastErrors.join("\n") : "Please review and fix any issues.";
+      sendMessage(`Fix these errors in my workspace file (${workspace.activeFile}):\n\n${errs}\n\n\`\`\`\n${el.artifactEditor.value.slice(0, 6000)}\n\`\`\``);
+    });
+
+    // Initialize Application
+    initFirebase();
+    renderWorkspaceFiles();
+    if (window.lucide) lucide.createIcons();
+  </script>
+</body>
+</html>
